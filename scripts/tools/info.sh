@@ -40,15 +40,5 @@ section "Pods (postgres namespace)"
 kubectl get pods -n postgres 2>/dev/null || warn "postgres namespace not found"
 
 echo ""
-section "AI Governance — recent audit events (last 10)"
-CODER_POD=$(kubectl get pod -n coder -l app.kubernetes.io/name=coder \
-  -o jsonpath='{.items[0].metadata.name}' 2>/dev/null || echo "")
-
-if [[ -n "${CODER_POD}" ]]; then
-  kubectl exec -n coder "${CODER_POD}" -- \
-    coder audit list --limit 10 2>/dev/null || warn "No audit events yet"
-else
-  warn "Coder pod not found"
-fi
-
+info "To export audit logs: task audit-logs"
 echo ""

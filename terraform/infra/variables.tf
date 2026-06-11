@@ -5,9 +5,9 @@ variable "kubeconfig_context" {
 }
 
 variable "coder_access_url" {
-  description = "Public URL at which Coder will be reachable"
+  description = "In-cluster URL at which workspace pods reach the Coder control plane"
   type        = string
-  default     = "http://localhost:8080"
+  default     = "http://coder.coder.svc.cluster.local"
 }
 
 variable "coder_version" {

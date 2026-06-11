@@ -16,7 +16,6 @@ tasks:
       - bash scripts/10_create_cluster.sh
 
   infra:
-    aliases: [up]
     desc: Deploy PostgreSQL and Coder via Terraform (Helm releases)
     cmds:
       - bash scripts/20_deploy_infra.sh

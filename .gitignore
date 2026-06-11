@@ -32,3 +32,6 @@ templates/.coder/
 
 # Data output
 data/
+
+# Documentation (demo notes, not for source control)
+docs/

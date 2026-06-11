@@ -1,0 +1,41 @@
+# CLAUDE.md — Project Standards
+
+## Language
+US English throughout all documentation, comments, and output strings.
+
+## Shell Scripts
+- Strict mode in every script: `set -euo pipefail`
+- Source `scripts/lib/colors.sh` for all output (never raw `echo` with colour codes)
+- Source `scripts/lib/cluster_context.sh` before any `kubectl` or `helm` invocation
+- All scripts must be idempotent — safe to re-run without side effects
+- Validate required environment variables at the top of each script using `: "${VAR:?message}"`
+
+## Terraform
+- Official providers only — never community forks
+- Version constraints: `~>` for providers, `>= 1.5.0` for Terraform itself
+- No heredocs for Kubernetes manifests — use `yamlencode()`
+- One module per logical concern; no monolithic main.tf files
+- All sensitive outputs marked `sensitive = true`
+
+## Helm
+- Official charts only, pinned to explicit versions — never `latest`
+- All values externalised to `helm-chart/coder-stack/values/<component>/<component>.yaml`
+- No inline `--set` flags in scripts for non-trivial values
+
+## Taskfile
+- Tasks must have a `desc:` field
+- Tasks that call scripts pass through `.env` via the `dotenv` directive at file root
+- Deployment order: `cluster` → `infra` → `bootstrap`
+- Cleanup order: `rm` (keep cluster) or `nuke` (destroy everything)
+
+## Deployment Workflow
+Strict ordering must be followed:
+1. `task cluster`   — create k3d cluster
+2. `task infra`     — deploy PostgreSQL + Coder via Terraform
+3. `task bootstrap` — create admin user + push workspace template
+
+## Governance Notes (for interview context)
+- LLM API keys are stored as Kubernetes secrets in the `coder` namespace only
+- They are never injected into workspace pod specs
+- Workspace pods run in isolated namespaces: `coder-ws-<owner>-<workspace>`
+- NetworkPolicy restricts workspace egress to an explicit allowlist

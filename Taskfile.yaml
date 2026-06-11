@@ -1,0 +1,82 @@
+version: '3'
+
+dotenv: ['.env']
+
+vars:
+  CODER_NS: coder
+  POSTGRES_NS: postgres
+
+tasks:
+
+  # ── Deployment ───────────────────────────────────────────────────────────────
+
+  cluster:
+    desc: Create k3d cluster with NGINX ingress ports mapped
+    cmds:
+      - bash scripts/10_create_cluster.sh
+
+  infra:
+    aliases: [up]
+    desc: Deploy PostgreSQL and Coder via Terraform (Helm releases)
+    cmds:
+      - bash scripts/20_deploy_infra.sh
+
+  bootstrap:
+    desc: Create Coder admin user and push workspace template
+    cmds:
+      - bash scripts/30_bootstrap.sh
+
+  # ── Demo ─────────────────────────────────────────────────────────────────────
+
+  demo:
+    desc: Run an AI task via coder task create (the Coder Agents demo step)
+    cmds:
+      - bash scripts/40_create_workspace_and_run_task.sh
+
+  # ── Status ───────────────────────────────────────────────────────────────────
+
+  status:
+    desc: Check Coder and PostgreSQL pod status
+    cmds:
+      - kubectl get pods -n {{.CODER_NS}}
+      - kubectl get pods -n {{.POSTGRES_NS}}
+
+  pods:
+    desc: List all pods with node placement (useful for architecture whiteboard)
+    cmds:
+      - kubectl get pods -n {{.CODER_NS}} -o wide
+      - kubectl get pods -n {{.POSTGRES_NS}} -o wide
+
+  ports:
+    desc: List services and their ports
+    cmds:
+      - kubectl get svc -n {{.CODER_NS}}
+      - kubectl get svc -n {{.POSTGRES_NS}}
+      - kubectl get svc -n ingress-nginx
+
+  logs:
+    desc: Stream Coder control plane logs
+    cmds:
+      - kubectl logs -n {{.CODER_NS}} -l app.kubernetes.io/name=coder --follow --tail=50
+
+  audit-logs:
+    desc: Export Coder AI governance audit logs to data/audit-logs.json
+    cmds:
+      - bash scripts/logs/audit_logs.sh
+
+  info:
+    desc: Display Coder access URL, admin credentials, and cluster state
+    cmds:
+      - bash scripts/tools/info.sh
+
+  # ── Cleanup ──────────────────────────────────────────────────────────────────
+
+  rm:
+    desc: Remove Coder and PostgreSQL from the cluster (keeps k3d cluster running)
+    cmds:
+      - bash scripts/tools/clear_coder.sh
+
+  nuke:
+    desc: Destroy everything including the k3d cluster
+    cmds:
+      - bash scripts/tools/nuke.sh

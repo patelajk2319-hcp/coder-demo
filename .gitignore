@@ -27,9 +27,6 @@ Thumbs.db
 # Claude Code local tool settings (machine-specific, not project config)
 .claude/
 
-# Coder provisioner runtime socket (created by coder templates push)
-templates/.coder/
-
 # Data output
 data/
 

@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Bootstrap Coder: create admin user and push the workspace template.
+# Bootstrap Coder: create admin user and write credentials to coder-init.json.
 # Uses a local port-forward so the Coder CLI can reach the in-cluster service.
 # Writes credentials to coder-init.json (gitignored).
 # Idempotent: safe to re-run if the admin user already exists.
+# Workspace templates are managed separately — run task push in aks-vault-workspace.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-TEMPLATE_DIR="${ROOT_DIR}/templates/claude-code-workspace"
 
 # shellcheck source=scripts/lib/colors.sh
 source "${SCRIPT_DIR}/lib/colors.sh"
@@ -89,18 +89,8 @@ EOF
 chmod 600 "${ROOT_DIR}/coder-init.json"
 info "Credentials written to coder-init.json"
 
-# ── Push workspace template ────────────────────────────────────────────────────
-section "Pushing 'claude-code-workspace' template..."
-
-CODER_URL="${BOOTSTRAP_URL}" CODER_SESSION_TOKEN="${TOKEN}" \
-  coder templates push claude-code-workspace \
-    --directory "${TEMPLATE_DIR}" \
-    --yes 2>&1
-
-info "Template 'claude-code-workspace' is live"
-
 # ── Done ───────────────────────────────────────────────────────────────────────
 echo ""
 info "Bootstrap complete — run: task info"
 info "Anthropic API key is pre-configured via Helm (CODER_AIBRIDGE_ANTHROPIC_KEY)"
-info "To run an AI task:  task demo"
+info "Next: push a workspace template from aks-vault-workspace (task push)"

@@ -49,7 +49,7 @@ task cluster
 # Deploy PostgreSQL and Coder via Terraform
 task infra
 
-# Create admin user and push workspace template
+# Create admin user and write credentials to coder-init.json
 task bootstrap
 ```
 
@@ -60,19 +60,7 @@ kubectl port-forward svc/coder 18080:80 -n coder
 
 Then open **http://localhost:18080** — log in with the credentials from `.env`.
 
-## Running the Demo
-
-```bash
-# Run an AI task (Coder Agents demo)
-task demo
-```
-
-This provisions an isolated workspace, installs the AI agent CLI, runs the prompt, and streams the result — all within a governed namespace with a full audit trail.
-
-To run a custom prompt:
-```bash
-coder task create --template claude-code-workspace "Your prompt here"
-```
+Once the cluster is running, workspace templates and demo tasks are managed from the [aks-vault-workspace](https://github.com/patelajk2319-hcp/aks-vault-workspace) repo.
 
 ## Exporting Audit Logs
 

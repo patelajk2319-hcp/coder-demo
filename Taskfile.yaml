@@ -21,16 +21,9 @@ tasks:
       - bash scripts/20_deploy_infra.sh
 
   bootstrap:
-    desc: Create Coder admin user and push workspace template
+    desc: Create Coder admin user and write credentials to coder-init.json
     cmds:
       - bash scripts/30_bootstrap.sh
-
-  # ── Demo ─────────────────────────────────────────────────────────────────────
-
-  demo:
-    desc: Run an AI task via coder task create (the Coder Agents demo step)
-    cmds:
-      - bash scripts/40_create_workspace_and_run_task.sh
 
   # ── Status ───────────────────────────────────────────────────────────────────
 

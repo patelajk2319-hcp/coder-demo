@@ -18,6 +18,7 @@ if [[ ! -f "${ROOT_DIR}/.env" ]]; then
   error ".env not found"
   exit 1
 fi
+# shellcheck source=/dev/null
 set -a; source "${ROOT_DIR}/.env"; set +a
 
 : "${CODER_ACCESS_URL:?CODER_ACCESS_URL must be set in .env}"

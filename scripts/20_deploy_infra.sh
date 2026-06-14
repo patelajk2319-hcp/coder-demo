@@ -8,6 +8,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 TF_DIR="${ROOT_DIR}/terraform/infra"
 
+# shellcheck source=scripts/lib/colors.sh
 source "${SCRIPT_DIR}/lib/colors.sh"
 
 # ── Load environment ───────────────────────────────────────────────────────────
@@ -15,6 +16,7 @@ if [[ ! -f "${ROOT_DIR}/.env" ]]; then
   error ".env not found — run task cluster first"
   exit 1
 fi
+# shellcheck source=/dev/null
 set -a; source "${ROOT_DIR}/.env"; set +a
 
 : "${KUBECONFIG_CONTEXT:?KUBECONFIG_CONTEXT missing — run task cluster first}"
@@ -23,6 +25,7 @@ set -a; source "${ROOT_DIR}/.env"; set +a
 : "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}"
 : "${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY must be set in .env}"
 
+# shellcheck source=scripts/lib/cluster_context.sh
 source "${SCRIPT_DIR}/lib/cluster_context.sh"
 
 # ── Terraform init ─────────────────────────────────────────────────────────────

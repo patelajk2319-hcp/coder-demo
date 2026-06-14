@@ -10,6 +10,7 @@ TF_DIR="${ROOT_DIR}/terraform/infra"
 # shellcheck source=scripts/lib/colors.sh
 source "${SCRIPT_DIR}/../lib/colors.sh"
 
+# shellcheck source=/dev/null
 set -a; source "${ROOT_DIR}/.env"; set +a
 
 : "${CLUSTER_NAME:?CLUSTER_NAME must be set in .env}"

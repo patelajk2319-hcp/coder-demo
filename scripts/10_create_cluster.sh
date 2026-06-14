@@ -7,6 +7,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
+# shellcheck source=scripts/lib/colors.sh
 source "${SCRIPT_DIR}/lib/colors.sh"
 
 # ── Load environment ───────────────────────────────────────────────────────────
@@ -14,6 +15,7 @@ if [[ ! -f "${ROOT_DIR}/.env" ]]; then
   error ".env not found — copy .env.example to .env and fill in values"
   exit 1
 fi
+# shellcheck source=/dev/null
 set -a; source "${ROOT_DIR}/.env"; set +a
 
 : "${CLUSTER_NAME:?CLUSTER_NAME must be set in .env}"

@@ -71,6 +71,11 @@ resource "helm_release" "coder" {
           { name = "CODER_SESSION_DURATION", value = "24h" },
           { name = "CODER_MAX_TOKEN_LIFETIME", value = "720h" },
           { name = "CODER_AIBRIDGE_ANTHROPIC_KEY", value = var.anthropic_api_key },
+          { name = "CODER_EXTERNAL_AUTH_0_ID",            value = "github" },
+          { name = "CODER_EXTERNAL_AUTH_0_TYPE",          value = "github" },
+          { name = "CODER_EXTERNAL_AUTH_0_DISPLAY_NAME",  value = "GitHub" },
+          { name = "CODER_EXTERNAL_AUTH_0_CLIENT_ID",     value = var.github_oauth_client_id },
+          { name = "CODER_EXTERNAL_AUTH_0_CLIENT_SECRET", value = var.github_oauth_client_secret },
         ]
       }
     }),

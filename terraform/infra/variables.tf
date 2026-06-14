@@ -22,17 +22,6 @@ variable "anthropic_api_key" {
   sensitive   = true
 }
 
-variable "github_oauth_client_id" {
-  description = "GitHub OAuth App client ID for external auth — set via GITHUB_OAUTH_CLIENT_ID in .env"
-  type        = string
-}
-
-variable "github_oauth_client_secret" {
-  description = "GitHub OAuth App client secret for external auth — set via GITHUB_OAUTH_CLIENT_SECRET in .env"
-  type        = string
-  sensitive   = true
-}
-
 variable "postgres_password" {
   description = "PostgreSQL password for the coder user — set via POSTGRES_PASSWORD in .env"
   type        = string

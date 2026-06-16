@@ -64,8 +64,6 @@ else
 fi
 
 # ── Obtain a session token via REST API ────────────────────────────────────────
-# coder login has no password flag for existing users; use the login endpoint
-# directly so the script is idempotent regardless of prior CLI state.
 section "Obtaining session token..."
 
 TOKEN=$(curl -sf -X POST "${BOOTSTRAP_URL}/api/v2/users/login" \
@@ -94,4 +92,4 @@ info "Credentials written to coder-init.json"
 echo ""
 info "Bootstrap complete — run: task info"
 info "Anthropic API key is pre-configured via Helm (CODER_AIBRIDGE_ANTHROPIC_KEY)"
-info "Next: push a workspace template from aks-vault-workspace (task push)"
+

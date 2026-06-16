@@ -25,10 +25,13 @@ if [[ ! -f "${INIT_FILE}" ]]; then
   exit 1
 fi
 
-TOKEN=$(jq -r '.session_token' "${INIT_FILE}")
-
 # Use the port-forward URL — CODER_ACCESS_URL is in-cluster DNS, unreachable locally.
 LOCAL_URL=$(jq -r '.bootstrap_url' "${INIT_FILE}")
+
+TOKEN=$(curl -sf -X POST "${LOCAL_URL}/api/v2/users/login" \
+  -H "Content-Type: application/json" \
+  -d "{\"email\":\"${CODER_ADMIN_EMAIL}\",\"password\":\"${CODER_ADMIN_PASSWORD}\"}" \
+  | python3 -c "import sys,json; print(json.load(sys.stdin)['session_token'])")
 
 # Start a port-forward if one isn't already running.
 if ! curl -sf "${LOCAL_URL}/healthz" &>/dev/null; then
@@ -48,4 +51,3 @@ curl -sf \
 
 COUNT=$(jq '.count' "${OUTPUT_FILE}" 2>/dev/null || echo 0)
 info "Exported ${COUNT} audit events to ${OUTPUT_FILE}"
-info "In production: pipe this endpoint to your SIEM (Splunk, Datadog, Elastic)"

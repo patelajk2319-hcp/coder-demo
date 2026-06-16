@@ -53,6 +53,7 @@ tasks:
 
   audit-logs:
     desc: Export Coder AI governance audit logs to data/audit-logs.json
+    aliases: [audit]
     cmds:
       - bash scripts/logs/audit_logs.sh
 

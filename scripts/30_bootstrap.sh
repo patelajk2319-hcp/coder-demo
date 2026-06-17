@@ -1,9 +1,7 @@
 #!/usr/bin/env bash
 # Bootstrap Coder: create admin user and write credentials to coder-init.json.
 # Uses a local port-forward so the Coder CLI can reach the in-cluster service.
-# Writes credentials to coder-init.json (gitignored).
-# Idempotent: safe to re-run if the admin user already exists.
-# Workspace templates are managed separately — run task push in aks-vault-workspace.
+# Writes credentials to coder-init.json 
 
 set -euo pipefail
 
@@ -29,13 +27,13 @@ set -a; source "${ROOT_DIR}/.env"; set +a
 # shellcheck source=scripts/lib/cluster_context.sh
 source "${SCRIPT_DIR}/lib/cluster_context.sh"
 
-# ── Install Coder CLI locally if needed ────────────────────────────────────────
+# ── Install Coder CLI locally
 if ! command -v coder &>/dev/null; then
   section "Installing Coder CLI..."
   brew install coder/coder/coder
 fi
 
-# ── Port-forward Coder service ─────────────────────────────────────────────────
+# ── Port-forward Coder service 
 LOCAL_PORT=18080
 section "Starting port-forward on localhost:${LOCAL_PORT}..."
 kubectl port-forward svc/coder "${LOCAL_PORT}":80 -n coder &>/dev/null &
@@ -50,7 +48,7 @@ info "Coder reachable at http://127.0.0.1:${LOCAL_PORT}"
 
 BOOTSTRAP_URL="http://127.0.0.1:${LOCAL_PORT}"
 
-# ── Create admin user ──────────────────────────────────────────────────────────
+# ── Create admin user 
 section "Creating Coder admin user..."
 
 if coder login "${BOOTSTRAP_URL}" \
@@ -88,8 +86,26 @@ EOF
 chmod 600 "${ROOT_DIR}/coder-init.json"
 info "Credentials written to coder-init.json"
 
-# ── Done ───────────────────────────────────────────────────────────────────────
+# Ensure the CLI is authenticated for any subsequent steps (covers re-runs
+# where --first-user-* is skipped because the admin already exists).
+coder login "${BOOTSTRAP_URL}" --token "${TOKEN}" &>/dev/null
+
+# ── Apply license 
+LICENSE_FILE="${ROOT_DIR}/licence.lic"
+if [[ -f "${LICENSE_FILE}" ]]; then
+  section "Checking for an existing license..."
+  EXISTING=$(coder licenses list -o json 2>/dev/null | jq 'length')
+  if [[ "${EXISTING}" -gt 0 ]]; then
+    info "License already active (${EXISTING} on file) — skipping upload"
+  else
+    section "Uploading license from licence.lic..."
+    coder licenses add -f "${LICENSE_FILE}"
+    info "License applied"
+  fi
+  coder licenses list
+fi
+
 echo ""
-info "Bootstrap complete — run: task info"
-info "Anthropic API key is pre-configured via Helm (CODER_AIBRIDGE_ANTHROPIC_KEY)"
+info "Bootstrap complete"
+
 

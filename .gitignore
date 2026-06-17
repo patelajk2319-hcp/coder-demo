@@ -15,6 +15,9 @@ helm-chart/**/charts/
 # Coder bootstrap credentials written by 30_bootstrap.sh
 coder-init.json
 
+# Coder Premium license — never commit
+*.lic
+
 # OS
 .DS_Store
 Thumbs.db

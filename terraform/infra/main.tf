@@ -55,9 +55,8 @@ resource "helm_release" "coder" {
   version    = var.coder_version
   namespace  = kubernetes_namespace.coder.metadata[0].name
 
-  # Static structural config (service, ingress, resources) from the values file.
-  # Dynamic and sensitive env vars are injected via yamlencode so Helm list
-  # merging is deterministic — avoids fragile positional index overrides.
+  # Static svalues are from the values file.
+  # Dynamic and sensitive env vars are injected here
   values = [
     file("${local.helm_values_root}/coder/coder.yaml"),
     yamlencode({
@@ -67,7 +66,7 @@ resource "helm_release" "coder" {
           { name = "CODER_PG_CONNECTION_URL", value = local.postgres_connection_url },
           { name = "CODER_AUDIT_LOGGING", value = "true" },
           { name = "CODER_EXPERIMENTS", value = "ai-tasks" },
-          { name = "CODER_TELEMETRY_ENABLE", value = "false" },
+          { name = "CODER_TELEMETRY_ENABLE", value = "true" },
           { name = "CODER_SESSION_DURATION", value = "24h" },
           { name = "CODER_MAX_TOKEN_LIFETIME", value = "720h" },
           { name = "CODER_AIBRIDGE_ANTHROPIC_KEY", value = var.anthropic_api_key },

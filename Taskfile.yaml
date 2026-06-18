@@ -11,7 +11,7 @@ tasks:
   # ── Deployment ───────────────────────────────────────────────────────────────
 
   cluster:
-    desc: Create k3d cluster with NGINX ingress ports mapped (self-heals after a Docker/host restart)
+    desc: Create k3d cluster with NGINX ingress ports mapped 
     cmds:
       - bash scripts/10_create_cluster.sh
 
@@ -58,7 +58,7 @@ tasks:
       - bash scripts/logs/audit_logs.sh
 
   connection-logs:
-    desc: Export Coder Premium connection logs (SSH/app/port-forward sessions) to data/connection-logs.json
+    desc: Export Coder connection logs to data fodler
     aliases: [connections, conn-logs]
     cmds:
       - bash scripts/logs/connection_logs.sh

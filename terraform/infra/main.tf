@@ -67,8 +67,9 @@ resource "helm_release" "coder" {
           { name = "CODER_AUDIT_LOGGING", value = "true" },
           { name = "CODER_EXPERIMENTS", value = "ai-tasks" },
           { name = "CODER_TELEMETRY_ENABLE", value = "true" },
-          { name = "CODER_SESSION_DURATION", value = "24h" },
+          { name = "CODER_SESSION_DURATION", value = "720h" },
           { name = "CODER_MAX_TOKEN_LIFETIME", value = "720h" },
+          { name = "CODER_AIBRIDGE_ENABLED",       value = "true" },
           { name = "CODER_AIBRIDGE_ANTHROPIC_KEY", value = var.anthropic_api_key },
         ]
       }

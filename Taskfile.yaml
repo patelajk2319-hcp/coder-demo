@@ -63,6 +63,12 @@ tasks:
     cmds:
       - bash scripts/logs/connection_logs.sh
 
+  ai-logs:
+    desc: Export Coder AI Bridge interception logs to data/ai-logs.json
+    aliases: [ai, ai-governance]
+    cmds:
+      - bash scripts/logs/ai_logs.sh
+
   info:
     desc: Display Coder access URL, admin credentials, and cluster state
     cmds:

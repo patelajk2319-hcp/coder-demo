@@ -37,8 +37,6 @@ TOKEN=$(curl -sf -X POST "${LOCAL_URL}/api/v2/users/login" \
 if ! curl -sf "${LOCAL_URL}/healthz" &>/dev/null; then
   section "Starting port-forward on ${LOCAL_URL}..."
   kubectl port-forward svc/coder 18080:80 -n coder &>/dev/null &
-  PF_PID=$!
-  trap 'kill "${PF_PID}" 2>/dev/null' EXIT
   until curl -sf "${LOCAL_URL}/healthz" &>/dev/null; do sleep 1; done
 fi
 

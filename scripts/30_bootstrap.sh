@@ -37,9 +37,6 @@ fi
 LOCAL_PORT=18080
 section "Starting port-forward on localhost:${LOCAL_PORT}..."
 kubectl port-forward svc/coder "${LOCAL_PORT}":80 -n coder &>/dev/null &
-PF_PID=$!
-# SC2064: single quotes defer expansion to trap fire time — PF_PID is in scope then.
-trap 'kill "${PF_PID}" 2>/dev/null' EXIT
 
 until curl -sf "http://127.0.0.1:${LOCAL_PORT}/healthz" &>/dev/null; do
   sleep 1

@@ -14,6 +14,71 @@ resource "kubernetes_namespace" "coder" {
   }
 }
 
+# ── Service account annotated with workload identity ──────────────────────────
+# The Coder Helm chart creates its own service account; we patch it post-install
+# via a separate resource so the annotation survives chart upgrades.
+
+resource "kubernetes_annotations" "coder_sa" {
+  api_version = "v1"
+  kind        = "ServiceAccount"
+  metadata {
+    name      = "coder"
+    namespace = local.coder_namespace
+  }
+  annotations = {
+    "azure.workload.identity/client-id" = var.coder_identity_client_id
+  }
+
+  depends_on = [helm_release.coder]
+}
+
+# ── SecretProviderClass — pulls secrets from Key Vault via CSI driver ──────────
+
+resource "kubernetes_manifest" "secret_provider_class" {
+  manifest = {
+    apiVersion = "secrets-store.csi.x-k8s.io/v1"
+    kind       = "SecretProviderClass"
+    metadata = {
+      name      = "coder-secrets"
+      namespace = local.coder_namespace
+    }
+    spec = {
+      provider = "azure"
+      parameters = {
+        usePodIdentity = "false"
+        clientID       = var.coder_identity_client_id
+        keyvaultName   = var.key_vault_name
+        cloudName      = ""
+        tenantId       = data.azurerm_client_config.current.tenant_id
+        objects = yamlencode([
+          {
+            objectName    = "anthropic-api-key"
+            objectType    = "secret"
+            objectVersion = ""
+          },
+        ])
+      }
+      # Sync to a Kubernetes Secret so Helm can reference it via secretEnvs.
+      secretObjects = [
+        {
+          secretName = "coder-secrets"
+          type       = "Opaque"
+          data = [
+            {
+              objectName = "anthropic-api-key"
+              key        = "CODER_AIBRIDGE_ANTHROPIC_KEY"
+            },
+          ]
+        }
+      ]
+    }
+  }
+
+  depends_on = [kubernetes_namespace.coder]
+}
+
+data "azurerm_client_config" "current" {}
+
 # ── Coder Helm release ─────────────────────────────────────────────────────────
 
 resource "helm_release" "coder" {
@@ -27,6 +92,30 @@ resource "helm_release" "coder" {
     file("${local.helm_values_root}/coder/coder.yaml"),
     yamlencode({
       coder = {
+        serviceAccount = {
+          annotations = {
+            "azure.workload.identity/client-id" = var.coder_identity_client_id
+          }
+        }
+        volumes = [
+          {
+            name = "secrets-store"
+            csi = {
+              driver   = "secrets-store.csi.k8s.io"
+              readOnly = true
+              volumeAttributes = {
+                secretProviderClass = "coder-secrets"
+              }
+            }
+          }
+        ]
+        volumeMounts = [
+          {
+            name      = "secrets-store"
+            mountPath = "/mnt/secrets"
+            readOnly  = true
+          }
+        ]
         env = [
           { name = "CODER_ACCESS_URL", value = var.coder_access_url },
           { name = "CODER_PG_CONNECTION_URL", value = var.postgres_connection_url },
@@ -37,7 +126,15 @@ resource "helm_release" "coder" {
           { name = "CODER_MAX_TOKEN_LIFETIME", value = "876h" },
           { name = "CODER_DEFAULT_OAUTH_REFRESH_LIFETIME", value = "876h" },
           { name = "CODER_AIBRIDGE_ENABLED", value = "true" },
-          { name = "CODER_AIBRIDGE_ANTHROPIC_KEY", value = var.anthropic_api_key },
+          {
+            name = "CODER_AIBRIDGE_ANTHROPIC_KEY"
+            valueFrom = {
+              secretKeyRef = {
+                name = "coder-secrets"
+                key  = "CODER_AIBRIDGE_ANTHROPIC_KEY"
+              }
+            }
+          },
         ]
       }
     }),
@@ -46,4 +143,6 @@ resource "helm_release" "coder" {
   wait            = true
   timeout         = 300
   cleanup_on_fail = true
+
+  depends_on = [kubernetes_manifest.secret_provider_class]
 }

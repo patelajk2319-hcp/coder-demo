@@ -44,6 +44,24 @@ module "aks" {
   tags                       = local.common_tags
 }
 
+module "key_vault" {
+  source = "./modules/key-vault"
+
+  name                = "${local.name_prefix}-kv"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  tenant_id           = var.tenant_id
+  aks_oidc_issuer_url = module.aks.oidc_issuer_url
+  tags                = local.common_tags
+
+  secrets = {
+    anthropic-api-key       = var.anthropic_api_key
+    postgres-admin-password = var.postgres_admin_password
+  }
+
+  depends_on = [module.aks]
+}
+
 module "postgresql" {
   source = "./modules/postgresql"
 

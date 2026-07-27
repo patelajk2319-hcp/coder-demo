@@ -20,8 +20,22 @@ variable "postgres_connection_url" {
   sensitive   = true
 }
 
-variable "anthropic_api_key" {
-  description = "Anthropic API key for Coder AI features"
+variable "key_vault_name" {
+  description = "Name of the Azure Key Vault containing Coder secrets"
   type        = string
-  sensitive   = true
+}
+
+variable "key_vault_uri" {
+  description = "URI of the Azure Key Vault (e.g. https://coder-demo-kv.vault.azure.net/)"
+  type        = string
+}
+
+variable "coder_identity_client_id" {
+  description = "Client ID of the Coder workload identity used to access Key Vault"
+  type        = string
+}
+
+variable "coder_identity_id" {
+  description = "Resource ID of the Coder user-assigned managed identity"
+  type        = string
 }

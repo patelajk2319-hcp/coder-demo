@@ -21,6 +21,7 @@ set -a; source "${ROOT_DIR}/.env"; set +a
 : "${ARM_TENANT_ID:?ARM_TENANT_ID must be set in .env}"
 : "${ARM_SUBSCRIPTION_ID:?ARM_SUBSCRIPTION_ID must be set in .env}"
 : "${TF_VAR_postgres_admin_password:?TF_VAR_postgres_admin_password must be set in .env}"
+: "${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY must be set in .env}"
 
 # ── Terraform init ─────────────────────────────────────────────────────────────
 section "Initialising Terraform (terraform/core-infra)..."
@@ -28,7 +29,10 @@ terraform -chdir="${TF_DIR}" init -upgrade
 
 # ── Terraform apply ────────────────────────────────────────────────────────────
 section "Deploying AKS cluster and Azure managed services..."
-terraform -chdir="${TF_DIR}" apply -auto-approve
+terraform -chdir="${TF_DIR}" apply \
+  -var="tenant_id=${ARM_TENANT_ID}" \
+  -var="anthropic_api_key=${ANTHROPIC_API_KEY}" \
+  -auto-approve
 
 # ── Extract outputs ────────────────────────────────────────────────────────────
 section "Extracting Terraform outputs..."
@@ -36,6 +40,10 @@ AKS_CLUSTER_NAME=$(terraform -chdir="${TF_DIR}" output -raw aks_cluster_name)
 AKS_RESOURCE_GROUP=$(terraform -chdir="${TF_DIR}" output -raw resource_group_name)
 POSTGRES_FQDN=$(terraform -chdir="${TF_DIR}" output -raw postgres_fqdn)
 POSTGRES_DB=$(terraform -chdir="${TF_DIR}" output -raw postgres_database_name)
+KEY_VAULT_NAME=$(terraform -chdir="${TF_DIR}" output -raw key_vault_name)
+KEY_VAULT_URI=$(terraform -chdir="${TF_DIR}" output -raw key_vault_uri)
+CODER_IDENTITY_CLIENT_ID=$(terraform -chdir="${TF_DIR}" output -raw coder_identity_client_id)
+CODER_IDENTITY_ID=$(terraform -chdir="${TF_DIR}" output -raw coder_identity_id)
 
 # ── Write outputs back to .env ─────────────────────────────────────────────────
 section "Updating .env with infrastructure outputs..."
@@ -49,10 +57,14 @@ update_env() {
   fi
 }
 
-update_env "AKS_CLUSTER_NAME" "${AKS_CLUSTER_NAME}"
-update_env "AKS_RESOURCE_GROUP" "${AKS_RESOURCE_GROUP}"
-update_env "POSTGRES_SERVER_FQDN" "${POSTGRES_FQDN}"
-update_env "POSTGRES_DATABASE" "${POSTGRES_DB}"
+update_env "AKS_CLUSTER_NAME"          "${AKS_CLUSTER_NAME}"
+update_env "AKS_RESOURCE_GROUP"        "${AKS_RESOURCE_GROUP}"
+update_env "POSTGRES_SERVER_FQDN"      "${POSTGRES_FQDN}"
+update_env "POSTGRES_DATABASE"         "${POSTGRES_DB}"
+update_env "KEY_VAULT_NAME"            "${KEY_VAULT_NAME}"
+update_env "KEY_VAULT_URI"             "${KEY_VAULT_URI}"
+update_env "CODER_IDENTITY_CLIENT_ID"  "${CODER_IDENTITY_CLIENT_ID}"
+update_env "CODER_IDENTITY_ID"         "${CODER_IDENTITY_ID}"
 
 # ── Fetch AKS credentials ──────────────────────────────────────────────────────
 section "Fetching AKS credentials..."

@@ -82,6 +82,17 @@ variable "postgres_admin_password" {
   sensitive   = true
 }
 
+variable "anthropic_api_key" {
+  description = "Anthropic API key — stored in Key Vault, never passed to Coder Terraform"
+  type        = string
+  sensitive   = true
+}
+
+variable "tenant_id" {
+  description = "Azure AD tenant ID (used for Key Vault RBAC)"
+  type        = string
+}
+
 variable "postgres_sku" {
   description = "SKU for the Azure PostgreSQL Flexible Server"
   type        = string

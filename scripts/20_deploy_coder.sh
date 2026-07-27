@@ -24,8 +24,11 @@ set -a; source "${ROOT_DIR}/.env"; set +a
 : "${POSTGRES_SERVER_FQDN:?POSTGRES_SERVER_FQDN missing — run task infra first}"
 : "${POSTGRES_DATABASE:?POSTGRES_DATABASE missing — run task infra first}"
 : "${TF_VAR_postgres_admin_password:?TF_VAR_postgres_admin_password must be set in .env}"
-: "${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY must be set in .env}"
 : "${CODER_VERSION:?CODER_VERSION must be set in .env}"
+: "${KEY_VAULT_NAME:?KEY_VAULT_NAME missing — run task infra first}"
+: "${KEY_VAULT_URI:?KEY_VAULT_URI missing — run task infra first}"
+: "${CODER_IDENTITY_CLIENT_ID:?CODER_IDENTITY_CLIENT_ID missing — run task infra first}"
+: "${CODER_IDENTITY_ID:?CODER_IDENTITY_ID missing — run task infra first}"
 
 # shellcheck source=scripts/lib/cluster_context.sh
 source "${SCRIPT_DIR}/lib/cluster_context.sh"
@@ -47,7 +50,10 @@ terraform -chdir="${TF_DIR}" apply \
   -var="coder_access_url=${ACCESS_URL}" \
   -var="coder_version=${CODER_VERSION}" \
   -var="postgres_connection_url=${POSTGRES_CONN_URL}" \
-  -var="anthropic_api_key=${ANTHROPIC_API_KEY}" \
+  -var="key_vault_name=${KEY_VAULT_NAME}" \
+  -var="key_vault_uri=${KEY_VAULT_URI}" \
+  -var="coder_identity_client_id=${CODER_IDENTITY_CLIENT_ID}" \
+  -var="coder_identity_id=${CODER_IDENTITY_ID}" \
   -auto-approve
 
 # ── Wait for Coder rollout ─────────────────────────────────────────────────────
@@ -89,7 +95,10 @@ terraform -chdir="${TF_DIR}" apply \
   -var="coder_access_url=${CODER_URL}" \
   -var="coder_version=${CODER_VERSION}" \
   -var="postgres_connection_url=${POSTGRES_CONN_URL}" \
-  -var="anthropic_api_key=${ANTHROPIC_API_KEY}" \
+  -var="key_vault_name=${KEY_VAULT_NAME}" \
+  -var="key_vault_uri=${KEY_VAULT_URI}" \
+  -var="coder_identity_client_id=${CODER_IDENTITY_CLIENT_ID}" \
+  -var="coder_identity_id=${CODER_IDENTITY_ID}" \
   -auto-approve
 
 echo ""

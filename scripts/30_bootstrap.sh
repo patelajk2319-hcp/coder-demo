@@ -33,11 +33,10 @@ info "Coder reachable"
 # ── Create admin user (first-time only) ───────────────────────────────────────
 section "Creating Coder admin user..."
 
-HAS_FIRST_USER=$(curl -sf "${CODER_ACCESS_URL}/api/v2/users/first" \
-  | python3 -c "import sys,json; print(json.load(sys.stdin).get('has_first_user', True))" 2>/dev/null \
-  || echo "true")
+# A 404 means no first user yet; 200 means one already exists.
+FIRST_USER_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${CODER_ACCESS_URL}/api/v2/users/first")
 
-if [[ "${HAS_FIRST_USER}" == "false" ]]; then
+if [[ "${FIRST_USER_STATUS}" == "404" ]]; then
   CODER_URL="${CODER_ACCESS_URL}" coder login \
     --first-user-email    "${CODER_ADMIN_EMAIL}" \
     --first-user-password "${CODER_ADMIN_PASSWORD}" \

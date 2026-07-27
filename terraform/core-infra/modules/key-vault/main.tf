@@ -14,18 +14,25 @@ resource "azurerm_key_vault" "main" {
   purge_protection_enabled   = false
 
   # RBAC is the modern access model — no legacy access policies.
-  enable_rbac_authorization = true
+  rbac_authorization_enabled = true
 
   tags = var.tags
 }
 
 # ── Secrets ────────────────────────────────────────────────────────────────────
+# Declared individually because Terraform does not allow for_each over sensitive maps.
 
-resource "azurerm_key_vault_secret" "secrets" {
-  for_each = var.secrets
+resource "azurerm_key_vault_secret" "anthropic_api_key" {
+  name         = "anthropic-api-key"
+  value        = var.anthropic_api_key
+  key_vault_id = azurerm_key_vault.main.id
 
-  name         = each.key
-  value        = each.value
+  depends_on = [azurerm_role_assignment.terraform_admin]
+}
+
+resource "azurerm_key_vault_secret" "postgres_admin_password" {
+  name         = "postgres-admin-password"
+  value        = var.postgres_admin_password
   key_vault_id = azurerm_key_vault.main.id
 
   depends_on = [azurerm_role_assignment.terraform_admin]
@@ -43,12 +50,11 @@ resource "azurerm_user_assigned_identity" "coder" {
 # Federated credential: allows the Coder Kubernetes service account to exchange
 # its projected token for an Azure access token (no client secret needed).
 resource "azurerm_federated_identity_credential" "coder" {
-  name                = "coder-sa-federation"
-  resource_group_name = var.resource_group_name
-  parent_id           = azurerm_user_assigned_identity.coder.id
-  audience            = ["api://AzureADTokenExchange"]
-  issuer              = var.aks_oidc_issuer_url
-  subject             = "system:serviceaccount:coder:coder"
+  name                      = "coder-sa-federation"
+  user_assigned_identity_id = azurerm_user_assigned_identity.coder.id
+  audience                  = ["api://AzureADTokenExchange"]
+  issuer                    = var.aks_oidc_issuer_url
+  subject                   = "system:serviceaccount:coder:coder"
 }
 
 # ── RBAC assignments ───────────────────────────────────────────────────────────

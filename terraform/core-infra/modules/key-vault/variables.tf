@@ -23,9 +23,15 @@ variable "aks_oidc_issuer_url" {
   type        = string
 }
 
-variable "secrets" {
-  description = "Map of secret name → value to store in Key Vault"
-  type        = map(string)
+variable "anthropic_api_key" {
+  description = "Anthropic API key to store in Key Vault"
+  type        = string
+  sensitive   = true
+}
+
+variable "postgres_admin_password" {
+  description = "PostgreSQL admin password to store in Key Vault"
+  type        = string
   sensitive   = true
 }
 

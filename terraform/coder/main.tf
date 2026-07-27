@@ -50,13 +50,7 @@ resource "kubernetes_manifest" "secret_provider_class" {
         keyvaultName   = var.key_vault_name
         cloudName      = ""
         tenantId       = data.azurerm_client_config.current.tenant_id
-        objects = yamlencode([
-          {
-            objectName    = "anthropic-api-key"
-            objectType    = "secret"
-            objectVersion = ""
-          },
-        ])
+        objects        = "array:\n  - |\n    objectName: anthropic-api-key\n    objectType: secret\n    objectVersion: \"\"\n"
       }
       # Sync to a Kubernetes Secret so Helm can reference it via secretEnvs.
       secretObjects = [

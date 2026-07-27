@@ -18,13 +18,13 @@ INIT_FILE="${ROOT_DIR}/coder-init.json"
 
 echo ""
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
-echo -e "${BLUE}  Coder Demo — Connection Info${NC}"
+echo -e "${BLUE}  Coder on AKS — Connection Info${NC}"
 echo -e "${BLUE}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${NC}"
 echo ""
 
 if [[ -f "${INIT_FILE}" ]]; then
-  ACCESS_URL=$(jq -r '.access_url'  "${INIT_FILE}")
-  ADMIN_USER=$(jq -r '.admin_user'  "${INIT_FILE}")
+  ACCESS_URL=$(jq -r '.access_url'   "${INIT_FILE}")
+  ADMIN_USER=$(jq -r '.admin_user'   "${INIT_FILE}")
   ADMIN_EMAIL=$(jq -r '.admin_email' "${INIT_FILE}")
   echo "  URL:        ${ACCESS_URL}"
   echo "  User:       ${ADMIN_USER}"
@@ -35,13 +35,18 @@ else
 fi
 
 echo ""
+section "AKS Cluster: ${AKS_CLUSTER_NAME:-unknown}"
+echo "  Resource Group: ${AKS_RESOURCE_GROUP:-unknown}"
+echo "  PostgreSQL:     ${POSTGRES_SERVER_FQDN:-unknown}"
+
+echo ""
 section "Pods (coder namespace)"
 kubectl get pods -n coder 2>/dev/null || warn "coder namespace not found"
 
 echo ""
-section "Pods (postgres namespace)"
-kubectl get pods -n postgres 2>/dev/null || warn "postgres namespace not found"
+section "Coder service"
+kubectl get svc coder -n coder 2>/dev/null || warn "coder service not found"
 
 echo ""
-info "To export audit logs: task audit-logs"
+info "Export logs: task audit-logs | task ai-logs | task connection-logs"
 echo ""

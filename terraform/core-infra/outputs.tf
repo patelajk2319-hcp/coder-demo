@@ -1,0 +1,19 @@
+output "resource_group_name" {
+  description = "Name of the Azure resource group"
+  value       = azurerm_resource_group.main.name
+}
+
+output "aks_cluster_name" {
+  description = "Name of the AKS cluster"
+  value       = module.aks.cluster_name
+}
+
+output "postgres_fqdn" {
+  description = "Fully-qualified domain name of the PostgreSQL flexible server"
+  value       = module.postgresql.fqdn
+}
+
+output "postgres_database_name" {
+  description = "Name of the Coder application database"
+  value       = module.postgresql.database_name
+}

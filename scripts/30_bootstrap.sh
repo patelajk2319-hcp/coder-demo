@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Bootstrap Coder: create admin user and write credentials to coder-init.json.
-# Uses a local port-forward so the Coder CLI can reach the in-cluster service.
-# Writes credentials to coder-init.json 
+# Bootstrap Coder: create admin user, write credentials to coder-init.json, apply license.
 
 set -euo pipefail
 
@@ -11,7 +9,6 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 # shellcheck source=scripts/lib/colors.sh
 source "${SCRIPT_DIR}/lib/colors.sh"
 
-# ── Load environment ───────────────────────────────────────────────────────────
 if [[ ! -f "${ROOT_DIR}/.env" ]]; then
   error ".env not found"
   exit 1
@@ -19,49 +16,42 @@ fi
 # shellcheck source=/dev/null
 set -a; source "${ROOT_DIR}/.env"; set +a
 
-: "${CODER_ACCESS_URL:?CODER_ACCESS_URL must be set in .env}"
+: "${CODER_ACCESS_URL:?CODER_ACCESS_URL must be set in .env — run task coder first}"
 : "${CODER_ADMIN_EMAIL:?CODER_ADMIN_EMAIL must be set in .env}"
 : "${CODER_ADMIN_PASSWORD:?CODER_ADMIN_PASSWORD must be set in .env}"
-: "${CODER_ADMIN_USER:?CODER_ADMIN_USER must be set in .env}"
 
-# shellcheck source=scripts/lib/cluster_context.sh
-source "${SCRIPT_DIR}/lib/cluster_context.sh"
-
-# ── Install Coder CLI locally
 if ! command -v coder &>/dev/null; then
   section "Installing Coder CLI..."
   brew install coder/coder/coder
 fi
 
-# ── Port-forward Coder service 
-LOCAL_PORT=18080
-section "Starting port-forward on localhost:${LOCAL_PORT}..."
-kubectl port-forward svc/coder "${LOCAL_PORT}":80 -n coder &>/dev/null &
+# ── Wait for Coder to be reachable ────────────────────────────────────────────
+section "Waiting for Coder at ${CODER_ACCESS_URL}..."
+until curl -sf "${CODER_ACCESS_URL}/healthz" &>/dev/null; do sleep 2; done
+info "Coder reachable"
 
-until curl -sf "http://127.0.0.1:${LOCAL_PORT}/healthz" &>/dev/null; do
-  sleep 1
-done
-info "Coder reachable at http://127.0.0.1:${LOCAL_PORT}"
-
-BOOTSTRAP_URL="http://127.0.0.1:${LOCAL_PORT}"
-
-# ── Create admin user 
+# ── Create admin user (first-time only) ───────────────────────────────────────
 section "Creating Coder admin user..."
 
-if coder login "${BOOTSTRAP_URL}" \
-     --first-user-email    "${CODER_ADMIN_EMAIL}" \
-     --first-user-password "${CODER_ADMIN_PASSWORD}" \
-     --first-user-username "${CODER_ADMIN_USER}" \
-     --first-user-trial    false 2>/dev/null; then
-  info "Admin user '${CODER_ADMIN_USER}' created"
+HAS_FIRST_USER=$(curl -sf "${CODER_ACCESS_URL}/api/v2/users/first" \
+  | python3 -c "import sys,json; print(json.load(sys.stdin).get('has_first_user', True))" 2>/dev/null \
+  || echo "true")
+
+if [[ "${HAS_FIRST_USER}" == "false" ]]; then
+  CODER_URL="${CODER_ACCESS_URL}" coder login \
+    --first-user-email    "${CODER_ADMIN_EMAIL}" \
+    --first-user-password "${CODER_ADMIN_PASSWORD}" \
+    --first-user-username "coderadmin" \
+    --first-user-trial=false
+  info "Admin user created"
 else
-  warn "Admin user already exists — continuing"
+  info "Admin user already exists — continuing"
 fi
 
-# ── Obtain a session token via REST API ────────────────────────────────────────
+# ── Obtain session token ───────────────────────────────────────────────────────
 section "Obtaining session token..."
 
-TOKEN=$(curl -sf -X POST "${BOOTSTRAP_URL}/api/v2/users/login" \
+TOKEN=$(curl -sf -X POST "${CODER_ACCESS_URL}/api/v2/users/login" \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"${CODER_ADMIN_EMAIL}\",\"password\":\"${CODER_ADMIN_PASSWORD}\"}" \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['session_token'])")
@@ -74,8 +64,6 @@ fi
 cat > "${ROOT_DIR}/coder-init.json" <<EOF
 {
   "access_url": "${CODER_ACCESS_URL}",
-  "bootstrap_url": "${BOOTSTRAP_URL}",
-  "admin_user": "${CODER_ADMIN_USER}",
   "admin_email": "${CODER_ADMIN_EMAIL}",
   "session_token": "${TOKEN}"
 }
@@ -83,26 +71,29 @@ EOF
 chmod 600 "${ROOT_DIR}/coder-init.json"
 info "Credentials written to coder-init.json"
 
-# Ensure the CLI is authenticated for any subsequent steps (covers re-runs
-# where --first-user-* is skipped because the admin already exists).
-coder login "${BOOTSTRAP_URL}" --token "${TOKEN}" &>/dev/null
-
-# ── Apply license 
+# ── Apply license ──────────────────────────────────────────────────────────────
 LICENSE_FILE="${ROOT_DIR}/licence.lic"
 if [[ -f "${LICENSE_FILE}" ]]; then
   section "Checking for an existing license..."
-  EXISTING=$(coder licenses list -o json 2>/dev/null | jq 'length')
+  EXISTING=$(curl -sf "${CODER_ACCESS_URL}/api/v2/licenses" \
+    -H "Coder-Session-Token: ${TOKEN}" | jq 'length')
   if [[ "${EXISTING}" -gt 0 ]]; then
-    info "License already active (${EXISTING} on file) — skipping upload"
+    info "License already active — skipping upload"
   else
-    section "Uploading license from licence.lic..."
-    coder licenses add -f "${LICENSE_FILE}"
+    section "Uploading license..."
+    curl -sf -X POST "${CODER_ACCESS_URL}/api/v2/licenses" \
+      -H "Coder-Session-Token: ${TOKEN}" \
+      -H "Content-Type: application/json" \
+      -d "{\"license\":\"$(cat "${LICENSE_FILE}")\"}" >/dev/null
     info "License applied"
   fi
-  coder licenses list
 fi
 
 echo ""
 info "Bootstrap complete"
-
-
+echo ""
+echo -e "\033[0;32m  ┌──────────────────────────────────────────────────────────────┐\033[0m"
+echo -e "\033[0;32m  │  Coder URL:   ${CODER_ACCESS_URL}\033[0m"
+echo -e "\033[0;32m  │  Admin user:  ${CODER_ADMIN_EMAIL}\033[0m"
+echo -e "\033[0;32m  └──────────────────────────────────────────────────────────────┘\033[0m"
+echo ""

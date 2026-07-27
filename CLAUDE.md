@@ -25,14 +25,16 @@ US English throughout all documentation, comments, and output strings.
 ## Taskfile
 - Tasks must have a `desc:` field
 - Tasks that call scripts pass through `.env` via the `dotenv` directive at file root
-- Deployment order: `cluster` → `infra` → `bootstrap`
-- Cleanup order: `rm` (keep cluster) or `nuke` (destroy everything)
+- Deployment order: `login` → `init` (or step-by-step: `infra` → `coder` → `bootstrap`)
+- Cleanup order: `clean` (keep AKS running) or `nuke` (destroy everything)
 
 ## Deployment Workflow
 Strict ordering must be followed:
-1. `task cluster`   — create k3d cluster
-2. `task infra`     — deploy PostgreSQL + Coder via Terraform
-3. `task bootstrap` — create admin user + push workspace template
+1. `task login`  — authenticate to Azure
+2. `task init`   — deploy everything: AKS + PostgreSQL + Coder + bootstrap (runs steps 3–5)
+3. `task infra`  — deploy AKS cluster + Azure PostgreSQL Flexible Server via Terraform
+4. `task coder`  — deploy Coder to AKS via Terraform (Helm release)
+5. `task bootstrap` — create admin user + write credentials to coder-init.json
 
 ## Governance Notes (for interview context)
 - LLM API keys are stored as Kubernetes secrets in the `coder` namespace only

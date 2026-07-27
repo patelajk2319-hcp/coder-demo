@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Deploy AKS cluster, Azure PostgreSQL Flexible Server, VNet, and Log Analytics.
+# Writes infrastructure outputs back to .env for subsequent steps.
+
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
+TF_DIR="${ROOT_DIR}/terraform/core-infra"
+
+# shellcheck source=scripts/lib/colors.sh
+source "${SCRIPT_DIR}/lib/colors.sh"
+
+if [[ ! -f "${ROOT_DIR}/.env" ]]; then
+  error ".env not found — copy .env.example and fill in values"
+  exit 1
+fi
+# shellcheck source=/dev/null
+set -a; source "${ROOT_DIR}/.env"; set +a
+
+: "${ARM_TENANT_ID:?ARM_TENANT_ID must be set in .env}"
+: "${ARM_SUBSCRIPTION_ID:?ARM_SUBSCRIPTION_ID must be set in .env}"
+: "${TF_VAR_postgres_admin_password:?TF_VAR_postgres_admin_password must be set in .env}"
+
+# ── Terraform init ─────────────────────────────────────────────────────────────
+section "Initialising Terraform (terraform/core-infra)..."
+terraform -chdir="${TF_DIR}" init -upgrade
+
+# ── Terraform apply ────────────────────────────────────────────────────────────
+section "Deploying AKS cluster and Azure managed services..."
+terraform -chdir="${TF_DIR}" apply -auto-approve
+
+# ── Extract outputs ────────────────────────────────────────────────────────────
+section "Extracting Terraform outputs..."
+AKS_CLUSTER_NAME=$(terraform -chdir="${TF_DIR}" output -raw aks_cluster_name)
+AKS_RESOURCE_GROUP=$(terraform -chdir="${TF_DIR}" output -raw resource_group_name)
+POSTGRES_FQDN=$(terraform -chdir="${TF_DIR}" output -raw postgres_fqdn)
+POSTGRES_DB=$(terraform -chdir="${TF_DIR}" output -raw postgres_database_name)
+
+# ── Write outputs back to .env ─────────────────────────────────────────────────
+section "Updating .env with infrastructure outputs..."
+
+update_env() {
+  local key="$1" value="$2"
+  if grep -q "^${key}=" "${ROOT_DIR}/.env"; then
+    sed -i '' "s|^${key}=.*|${key}=${value}|" "${ROOT_DIR}/.env"
+  else
+    echo "${key}=${value}" >> "${ROOT_DIR}/.env"
+  fi
+}
+
+update_env "AKS_CLUSTER_NAME" "${AKS_CLUSTER_NAME}"
+update_env "AKS_RESOURCE_GROUP" "${AKS_RESOURCE_GROUP}"
+update_env "POSTGRES_SERVER_FQDN" "${POSTGRES_FQDN}"
+update_env "POSTGRES_DATABASE" "${POSTGRES_DB}"
+
+# ── Fetch AKS credentials ──────────────────────────────────────────────────────
+section "Fetching AKS credentials..."
+az aks get-credentials \
+  --resource-group "${AKS_RESOURCE_GROUP}" \
+  --name "${AKS_CLUSTER_NAME}" \
+  --admin \
+  --overwrite-existing
+
+info "AKS context '${AKS_CLUSTER_NAME}-admin' written to kubeconfig"
+
+# ── Verify connectivity ────────────────────────────────────────────────────────
+section "Verifying cluster connectivity..."
+kubectl get nodes
+
+echo ""
+info "Core infrastructure is ready"
+info "Run: task coder"

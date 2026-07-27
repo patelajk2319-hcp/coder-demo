@@ -13,6 +13,7 @@ terraform {
   }
 }
 
+# Uses the kubeconfig written by 10_deploy_core_infra.sh (az aks get-credentials --admin).
 provider "kubernetes" {
   config_path    = "~/.kube/config"
   config_context = var.kubeconfig_context

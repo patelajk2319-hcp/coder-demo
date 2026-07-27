@@ -1,20 +1,13 @@
 # Coder Helm values — structural and static config only.
-# All env vars (including CODER_ACCESS_URL and CODER_PG_CONNECTION_URL) are
+# All env vars (CODER_ACCESS_URL, CODER_PG_CONNECTION_URL, etc.) are
 # injected by Terraform via yamlencode to avoid fragile positional set overrides.
 
 coder:
   service:
-    type: ClusterIP
-
-  ingress:
-    enable: true
-    className: nginx
-    host: "localhost"
+    type: LoadBalancer
     annotations:
-      nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
-      nginx.ingress.kubernetes.io/proxy-send-timeout: "3600"
-      nginx.ingress.kubernetes.io/proxy-http-version: "1.1"
-      nginx.ingress.kubernetes.io/proxy-buffering: "off"
+      service.beta.kubernetes.io/azure-load-balancer-internal: "false"
+      service.beta.kubernetes.io/azure-dns-label-name: "coder-demo"
 
   replicaCount: 1
 

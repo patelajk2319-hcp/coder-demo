@@ -1,0 +1,80 @@
+resource "azurerm_resource_group" "main" {
+  name     = var.resource_group_name
+  location = var.location
+  tags     = local.common_tags
+}
+
+module "logs" {
+  source = "./modules/logs"
+
+  name                = "${local.name_prefix}-logs"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  retention_days      = var.log_analytics_retention_days
+  tags                = local.common_tags
+}
+
+module "vnet" {
+  source = "./modules/vnet"
+
+  name                 = "${local.name_prefix}-vnet"
+  resource_group_name  = azurerm_resource_group.main.name
+  location             = azurerm_resource_group.main.location
+  address_space        = var.vnet_address_space
+  aks_subnet_cidr      = var.aks_subnet_cidr
+  postgres_subnet_cidr = var.postgres_subnet_cidr
+  tags                 = local.common_tags
+}
+
+module "aks" {
+  source = "./modules/aks"
+
+  name                       = "${local.name_prefix}-aks"
+  resource_group_name        = azurerm_resource_group.main.name
+  location                   = azurerm_resource_group.main.location
+  kubernetes_version         = var.kubernetes_version
+  node_vm_size               = var.node_vm_size
+  node_count                 = var.node_count
+  min_node_count             = var.min_node_count
+  max_node_count             = var.max_node_count
+  aks_subnet_id              = module.vnet.aks_subnet_id
+  service_cidr               = var.service_cidr
+  dns_service_ip             = var.dns_service_ip
+  log_analytics_workspace_id = module.logs.workspace_id
+  tags                       = local.common_tags
+}
+
+module "postgresql" {
+  source = "./modules/postgresql"
+
+  name                = "${local.name_prefix}-postgres"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  admin_username      = var.postgres_admin_username
+  admin_password      = var.postgres_admin_password
+  sku_name            = var.postgres_sku
+  postgres_version    = var.postgres_version
+  storage_mb          = var.postgres_storage_mb
+  delegated_subnet_id = module.vnet.postgres_subnet_id
+  private_dns_zone_id = azurerm_private_dns_zone.postgres.id
+  tags                = local.common_tags
+
+  depends_on = [azurerm_private_dns_zone_virtual_network_link.postgres]
+}
+
+# ── Private DNS for PostgreSQL ─────────────────────────────────────────────────
+
+resource "azurerm_private_dns_zone" "postgres" {
+  name                = "privatelink.postgres.database.azure.com"
+  resource_group_name = azurerm_resource_group.main.name
+  tags                = local.common_tags
+}
+
+resource "azurerm_private_dns_zone_virtual_network_link" "postgres" {
+  name                  = "${local.name_prefix}-postgres-dns-link"
+  resource_group_name   = azurerm_resource_group.main.name
+  private_dns_zone_name = azurerm_private_dns_zone.postgres.name
+  virtual_network_id    = module.vnet.vnet_id
+  registration_enabled  = false
+  tags                  = local.common_tags
+}

@@ -1,39 +1,36 @@
 #!/usr/bin/env bash
-# Destroy everything: Terraform resources and the k3d cluster.
+# Destroy everything: Coder, then all Azure infrastructure.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
-TF_DIR="${ROOT_DIR}/terraform/infra"
+TF_DIR="${ROOT_DIR}/terraform/core-infra"
 
 # shellcheck source=scripts/lib/colors.sh
 source "${SCRIPT_DIR}/../lib/colors.sh"
 
+if [[ ! -f "${ROOT_DIR}/.env" ]]; then
+  error ".env not found"
+  exit 1
+fi
 # shellcheck source=/dev/null
 set -a; source "${ROOT_DIR}/.env"; set +a
 
-: "${CLUSTER_NAME:?CLUSTER_NAME must be set in .env}"
+: "${ARM_TENANT_ID:?ARM_TENANT_ID must be set in .env}"
+: "${ARM_SUBSCRIPTION_ID:?ARM_SUBSCRIPTION_ID must be set in .env}"
 
-warn "This will destroy the k3d cluster and all data. Ctrl-C within 5s to cancel."
+warn "This will destroy all Azure resources including AKS and PostgreSQL. Ctrl-C within 5s to cancel."
 sleep 5
 
-# Destroy Terraform resources first (best-effort — cluster may already be gone).
-if [[ -f "${TF_DIR}/terraform.tfstate" ]]; then
-  section "Destroying Terraform resources..."
-  # shellcheck source=scripts/lib/cluster_context.sh
-  source "${SCRIPT_DIR}/../lib/cluster_context.sh" 2>/dev/null || true
-  terraform -chdir="${TF_DIR}" destroy \
-    -var="kubeconfig_context=${KUBECONFIG_CONTEXT:-k3d-coder-demo}" \
-    -var="coder_access_url=${CODER_ACCESS_URL:-http://coder.coder.svc.cluster.local}" \
-    -var="coder_version=${CODER_VERSION:-2.33.6}" \
-    -var="postgres_password=${POSTGRES_PASSWORD:-placeholder}" \
-    -var="anthropic_api_key=${ANTHROPIC_API_KEY:-placeholder}" \
-    -auto-approve 2>/dev/null || warn "Terraform destroy failed — cluster may already be gone"
-fi
+# Remove Coder first (best-effort)
+section "Removing Coder from AKS..."
+bash "${SCRIPT_DIR}/clean_coder.sh" 2>/dev/null || warn "clean_coder.sh failed — continuing with infra destroy"
 
-section "Deleting k3d cluster '${CLUSTER_NAME}'..."
-k3d cluster delete "${CLUSTER_NAME}" 2>/dev/null || warn "Cluster not found"
+# Destroy core infrastructure — ARM_* env vars are read natively by the azurerm provider
+section "Destroying Azure core infrastructure..."
+terraform -chdir="${TF_DIR}" destroy -auto-approve \
+  || warn "Terraform destroy failed — some resources may require manual cleanup in the Azure portal"
 
 rm -f "${ROOT_DIR}/coder-init.json"
-info "All resources destroyed"
+info "All Azure resources destroyed"

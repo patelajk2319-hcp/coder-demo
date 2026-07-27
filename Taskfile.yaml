@@ -1,55 +1,114 @@
+# =============================================================================
+# Taskfile for Coder on AKS
+# Task automation for deploying and managing Coder on Azure AKS
+#
+# Usage:
+#   Full deployment workflow:
+#     task login        - Authenticate to Azure
+#     task init         - Deploy everything: infra + coder + bootstrap (recommended)
+#
+#   Or step by step:
+#     task infra        - Deploy AKS infrastructure + Azure PostgreSQL
+#     task coder        - Deploy Coder to AKS
+#     task bootstrap    - Create admin user and write credentials to coder-init.json
+#
+#   Utility tasks:
+#     task status       - Check Coder pod status
+#     task pods         - List all pods with node placement
+#     task ports        - Show Coder service and external IP
+#     task logs         - Stream Coder control plane logs
+#     task nodes        - List AKS nodes
+#     task info         - Display connection information and credentials
+#     task audit-logs   - Export AI governance audit logs to data/audit-logs.json
+#     task ai-logs      - Export AI Bridge interception logs to data/ai-logs.json
+#     task connection-logs - Export Coder connection logs
+#
+#   Cleanup:
+#     task clean        - Reset Coder to a clean state (keeps AKS + Azure managed services)
+#     task nuke         - Destroy ALL Azure infrastructure including AKS
+# =============================================================================
+
 version: '3'
 
 dotenv: ['.env']
 
 vars:
   CODER_NS: coder
-  POSTGRES_NS: postgres
 
 tasks:
 
-  # ── Deployment ───────────────────────────────────────────────────────────────
+  # ---------------------------------------------------------------------------
+  # Azure Authentication
+  # ---------------------------------------------------------------------------
 
-  cluster:
-    desc: Create k3d cluster with NGINX ingress ports mapped 
+  login:
+    desc: Log in to Azure with the configured tenant and subscription
     cmds:
-      - bash scripts/10_create_cluster.sh
+      - bash scripts/00_azure_login.sh
+
+  # ---------------------------------------------------------------------------
+  # Main Deployment Tasks
+  # ---------------------------------------------------------------------------
+
+  init:
+    desc: Full deployment — infra, Coder, and bootstrap in one shot
+    cmds:
+      - task: infra
+      - task: coder
+      - task: bootstrap
 
   infra:
-    desc: Deploy PostgreSQL and Coder via Terraform (Helm releases)
+    desc: Deploy AKS cluster, Azure PostgreSQL Flexible Server, VNet, and Log Analytics
     cmds:
-      - bash scripts/20_deploy_infra.sh
+      - bash scripts/10_deploy_core_infra.sh
+
+  coder:
+    desc: Deploy Coder to AKS via Terraform (Helm release)
+    cmds:
+      - bash scripts/20_deploy_coder.sh
 
   bootstrap:
     desc: Create Coder admin user and write credentials to coder-init.json
     cmds:
       - bash scripts/30_bootstrap.sh
 
-  # ── Status ───────────────────────────────────────────────────────────────────
+  # ---------------------------------------------------------------------------
+  # Status and Kubernetes Operations
+  # ---------------------------------------------------------------------------
 
   status:
-    desc: Check Coder and PostgreSQL pod status
+    desc: Check Coder pod status
     cmds:
       - kubectl get pods -n {{.CODER_NS}}
-      - kubectl get pods -n {{.POSTGRES_NS}}
 
   pods:
-    desc: List all pods with node placement (useful for architecture whiteboard)
+    desc: List all Coder pods with node placement
     cmds:
       - kubectl get pods -n {{.CODER_NS}} -o wide
-      - kubectl get pods -n {{.POSTGRES_NS}} -o wide
 
   ports:
-    desc: List services and their ports
+    desc: Show Coder service and external LoadBalancer IP
     cmds:
       - kubectl get svc -n {{.CODER_NS}}
-      - kubectl get svc -n {{.POSTGRES_NS}}
-      - kubectl get svc -n ingress-nginx
+
+  nodes:
+    desc: List AKS nodes
+    cmds:
+      - kubectl get nodes -o wide
 
   logs:
     desc: Stream Coder control plane logs
     cmds:
       - kubectl logs -n {{.CODER_NS}} -l app.kubernetes.io/name=coder --follow --tail=50
+
+  # ---------------------------------------------------------------------------
+  # Information Tasks
+  # ---------------------------------------------------------------------------
+
+  info:
+    desc: Display Coder access URL, admin credentials, and cluster state
+    cmds:
+      - bash scripts/tools/info.sh
 
   audit-logs:
     desc: Export Coder AI governance audit logs to data/audit-logs.json
@@ -58,7 +117,7 @@ tasks:
       - bash scripts/logs/audit_logs.sh
 
   connection-logs:
-    desc: Export Coder connection logs to data fodler
+    desc: Export Coder connection logs to data folder
     aliases: [connections, conn-logs]
     cmds:
       - bash scripts/logs/connection_logs.sh
@@ -69,19 +128,21 @@ tasks:
     cmds:
       - bash scripts/logs/ai_logs.sh
 
-  info:
-    desc: Display Coder access URL, admin credentials, and cluster state
-    cmds:
-      - bash scripts/tools/info.sh
+  # ---------------------------------------------------------------------------
+  # Cleanup Tasks
+  # ---------------------------------------------------------------------------
 
-  # ── Cleanup ──────────────────────────────────────────────────────────────────
-
-  rm:
-    desc: Remove Coder and PostgreSQL from the cluster (keeps k3d cluster running)
+  clean:
+    desc: Reset Coder to a clean state — removes Helm release, clears DB, keeps AKS and PostgreSQL running
     cmds:
-      - bash scripts/tools/clear_coder.sh
+      - bash scripts/tools/clean_coder.sh
 
   nuke:
-    desc: Destroy everything including the k3d cluster
+    desc: Destroy ALL Azure infrastructure including AKS and PostgreSQL
     cmds:
       - bash scripts/tools/nuke.sh
+
+  help:
+    desc: Show all available tasks
+    cmds:
+      - task --list

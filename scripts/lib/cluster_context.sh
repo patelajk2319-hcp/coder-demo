@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
-# Ensure kubectl is pointing at the correct k3d cluster context.
+# Ensure kubectl is pointing at the correct cluster context.
 # Source this file from any script that calls kubectl or helm.
 
-: "${CLUSTER_NAME:?CLUSTER_NAME must be set in .env}"
+: "${AKS_CLUSTER_NAME:?AKS_CLUSTER_NAME must be set in .env}"
+: "${AKS_RESOURCE_GROUP:?AKS_RESOURCE_GROUP must be set in .env}"
 
-EXPECTED_CONTEXT="k3d-${CLUSTER_NAME}"
+EXPECTED_CONTEXT="${AKS_CLUSTER_NAME}-admin"
 
 current=$(kubectl config current-context 2>/dev/null || echo "")
 

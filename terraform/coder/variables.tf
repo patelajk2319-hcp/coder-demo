@@ -4,7 +4,7 @@ variable "kubeconfig_context" {
 }
 
 variable "coder_access_url" {
-  description = "Public URL at which Coder is reachable (used by workspace agents)"
+  description = "URL at which Coder is reachable (internal LoadBalancer IP; used by workspace agents)"
   type        = string
 }
 
@@ -25,17 +25,7 @@ variable "key_vault_name" {
   type        = string
 }
 
-variable "key_vault_uri" {
-  description = "URI of the Azure Key Vault (e.g. https://coder-demo-kv.vault.azure.net/)"
-  type        = string
-}
-
 variable "coder_identity_client_id" {
   description = "Client ID of the Coder workload identity used to access Key Vault"
-  type        = string
-}
-
-variable "coder_identity_id" {
-  description = "Resource ID of the Coder user-assigned managed identity"
   type        = string
 }

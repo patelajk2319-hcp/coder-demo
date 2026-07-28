@@ -32,6 +32,50 @@ resource "kubernetes_annotations" "coder_sa" {
   depends_on = [helm_release.coder]
 }
 
+# ── Cluster-scoped RBAC for workspace provisioning ─────────────────────────────
+# The chart's default Role only covers pods/PVCs/deployments inside the coder
+# namespace. Workspace templates provision a namespace per workspace
+# (coder-ws-<owner>-<workspace>), so the coder service account needs these
+# cluster-wide.
+
+resource "kubernetes_cluster_role" "coder_workspace_provisioner" {
+  metadata {
+    name = "coder-workspace-provisioner"
+  }
+
+  rule {
+    api_groups = [""]
+    resources  = ["namespaces", "pods", "persistentvolumeclaims"]
+    verbs      = ["create", "delete", "deletecollection", "get", "list", "patch", "update", "watch"]
+  }
+
+  rule {
+    api_groups = ["networking.k8s.io"]
+    resources  = ["networkpolicies"]
+    verbs      = ["create", "delete", "deletecollection", "get", "list", "patch", "update", "watch"]
+  }
+}
+
+resource "kubernetes_cluster_role_binding" "coder_workspace_provisioner" {
+  metadata {
+    name = "coder-workspace-provisioner"
+  }
+
+  role_ref {
+    api_group = "rbac.authorization.k8s.io"
+    kind      = "ClusterRole"
+    name      = kubernetes_cluster_role.coder_workspace_provisioner.metadata[0].name
+  }
+
+  subject {
+    kind      = "ServiceAccount"
+    name      = "coder"
+    namespace = local.coder_namespace
+  }
+
+  depends_on = [helm_release.coder]
+}
+
 # ── SecretProviderClass — pulls secrets from Key Vault via CSI driver ──────────
 
 resource "kubernetes_manifest" "secret_provider_class" {

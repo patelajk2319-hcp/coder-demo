@@ -6,8 +6,7 @@ coder:
   service:
     type: LoadBalancer
     annotations:
-      service.beta.kubernetes.io/azure-load-balancer-internal: "false"
-      service.beta.kubernetes.io/azure-dns-label-name: "coder-demo"
+      service.beta.kubernetes.io/azure-load-balancer-internal: "true"
 
   replicaCount: 1
 

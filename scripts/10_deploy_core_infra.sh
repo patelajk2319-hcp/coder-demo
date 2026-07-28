@@ -27,27 +27,12 @@ set -a; source "${ROOT_DIR}/.env"; set +a
 section "Initialising Terraform (terraform/core-infra)..."
 terraform -chdir="${TF_DIR}" init -upgrade
 
-# ── Resolve IPs for Key Vault network ACL ──────────────────────────────────────
-# The deploy machine's current public IP is added so `terraform apply` can reach
-# the vault. The AKS egress IP is added so the CSI driver can mount secrets.
-section "Resolving Key Vault allowed IPs..."
+# ── Resolve deploy machine IP for Key Vault network ACL ────────────────────────
+# AKS egress IP isn't knowable until AKS exists — added in a second pass below.
+section "Resolving deploy machine IP..."
 DEPLOY_IP=$(curl -sf https://api.ipify.org)
 info "Deploy machine IP: ${DEPLOY_IP}"
-
-# AKS egress IP is only available after the first apply; safe to skip on first run.
-AKS_EGRESS_IP=""
-if AKS_EGRESS_IP=$(az aks show \
-    --resource-group "${AKS_RESOURCE_GROUP:-}" \
-    --name "${AKS_CLUSTER_NAME:-}" \
-    --query 'networkProfile.loadBalancerProfile.effectiveOutboundIPs[0].id' \
-    -o tsv 2>/dev/null | xargs -I{} az network public-ip show --ids {} --query ipAddress -o tsv 2>/dev/null) \
-    && [[ -n "${AKS_EGRESS_IP}" ]]; then
-  info "AKS egress IP: ${AKS_EGRESS_IP}"
-  KV_ALLOWED_IPS="[\"${DEPLOY_IP}/32\",\"${AKS_EGRESS_IP}/32\"]"
-else
-  info "AKS not yet deployed — ACL will include deploy machine IP only"
-  KV_ALLOWED_IPS="[\"${DEPLOY_IP}/32\"]"
-fi
+KV_ALLOWED_IPS="[\"${DEPLOY_IP}/32\"]"
 
 # ── Terraform apply ────────────────────────────────────────────────────────────
 section "Deploying AKS cluster and Azure managed services..."
@@ -64,9 +49,37 @@ AKS_RESOURCE_GROUP=$(terraform -chdir="${TF_DIR}" output -raw resource_group_nam
 POSTGRES_FQDN=$(terraform -chdir="${TF_DIR}" output -raw postgres_fqdn)
 POSTGRES_DB=$(terraform -chdir="${TF_DIR}" output -raw postgres_database_name)
 KEY_VAULT_NAME=$(terraform -chdir="${TF_DIR}" output -raw key_vault_name)
-KEY_VAULT_URI=$(terraform -chdir="${TF_DIR}" output -raw key_vault_uri)
 CODER_IDENTITY_CLIENT_ID=$(terraform -chdir="${TF_DIR}" output -raw coder_identity_client_id)
-CODER_IDENTITY_ID=$(terraform -chdir="${TF_DIR}" output -raw coder_identity_id)
+
+# ── Resolve AKS egress IP and re-apply Key Vault ACL ────────────────────────────
+# Without this the CSI driver's traffic to Key Vault is firewalled off.
+section "Resolving AKS egress IP..."
+AKS_EGRESS_IP=""
+for _ in $(seq 1 12); do
+  AKS_EGRESS_IP=$(az aks show \
+      --resource-group "${AKS_RESOURCE_GROUP}" \
+      --name "${AKS_CLUSTER_NAME}" \
+      --query 'networkProfile.loadBalancerProfile.effectiveOutboundIPs[0].id' \
+      -o tsv 2>/dev/null | xargs -I{} az network public-ip show --ids {} --query ipAddress -o tsv 2>/dev/null) \
+    && [[ -n "${AKS_EGRESS_IP}" ]] && break
+  sleep 10
+done
+
+if [[ -z "${AKS_EGRESS_IP}" ]]; then
+  error "Could not resolve AKS egress IP — Key Vault ACL will not permit CSI driver access"
+  error "Re-run 'task infra' once the AKS LoadBalancer has an outbound IP assigned"
+  exit 1
+fi
+
+info "AKS egress IP: ${AKS_EGRESS_IP}"
+KV_ALLOWED_IPS="[\"${DEPLOY_IP}/32\",\"${AKS_EGRESS_IP}/32\"]"
+
+section "Re-applying Key Vault ACL with AKS egress IP..."
+terraform -chdir="${TF_DIR}" apply \
+  -var="tenant_id=${ARM_TENANT_ID}" \
+  -var="anthropic_api_key=${ANTHROPIC_API_KEY}" \
+  -var="key_vault_allowed_ips=${KV_ALLOWED_IPS}" \
+  -auto-approve
 
 # ── Write outputs back to .env ─────────────────────────────────────────────────
 section "Updating .env with infrastructure outputs..."
@@ -85,9 +98,7 @@ update_env "AKS_RESOURCE_GROUP"        "${AKS_RESOURCE_GROUP}"
 update_env "POSTGRES_SERVER_FQDN"      "${POSTGRES_FQDN}"
 update_env "POSTGRES_DATABASE"         "${POSTGRES_DB}"
 update_env "KEY_VAULT_NAME"            "${KEY_VAULT_NAME}"
-update_env "KEY_VAULT_URI"             "${KEY_VAULT_URI}"
 update_env "CODER_IDENTITY_CLIENT_ID"  "${CODER_IDENTITY_CLIENT_ID}"
-update_env "CODER_IDENTITY_ID"         "${CODER_IDENTITY_ID}"
 
 # ── Fetch AKS credentials ──────────────────────────────────────────────────────
 section "Fetching AKS credentials..."

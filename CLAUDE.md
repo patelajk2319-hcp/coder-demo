@@ -1,5 +1,12 @@
 # CLAUDE.md — Project Standards
 
+## Scope
+This repo owns the platform layer only: AKS, PostgreSQL, Key Vault, and the
+Coder server. It never defines `coder_agent`/`coder_app`/templates or creates
+workspaces — that belongs in `aks-vault-coder-workspace`. RBAC granted here
+(e.g. the workspace-provisioner ClusterRole) is the platform's job since it's
+a cluster security boundary, but *what* gets provisioned with it is not.
+
 ## Language
 US English throughout all documentation, comments, and output strings.
 
@@ -25,19 +32,24 @@ US English throughout all documentation, comments, and output strings.
 ## Taskfile
 - Tasks must have a `desc:` field
 - Tasks that call scripts pass through `.env` via the `dotenv` directive at file root
-- Deployment order: `login` → `init` (or step-by-step: `infra` → `coder` → `bootstrap`)
+- Deployment order: `login` → `infra` → `coder` → `init`
 - Cleanup order: `clean` (keep AKS running) or `nuke` (destroy everything)
 
 ## Deployment Workflow
 Strict ordering must be followed:
 1. `task login`  — authenticate to Azure
-2. `task init`   — deploy everything: AKS + PostgreSQL + Coder + bootstrap (runs steps 3–5)
-3. `task infra`  — deploy AKS cluster + Azure PostgreSQL Flexible Server via Terraform
-4. `task coder`  — deploy Coder to AKS via Terraform (Helm release)
-5. `task bootstrap` — create admin user + write credentials to coder-init.json
+2. `task infra`  — deploy AKS cluster + Azure PostgreSQL Flexible Server via Terraform
+3. `task coder`  — deploy Coder to AKS via Terraform (Helm release)
+4. `task init`   — create admin user + write credentials to coder-init.json
 
 ## Governance Notes (for interview context)
 - LLM API keys are stored as Kubernetes secrets in the `coder` namespace only
 - They are never injected into workspace pod specs
 - Workspace pods run in isolated namespaces: `coder-ws-<owner>-<workspace>`
 - NetworkPolicy restricts workspace egress to an explicit allowlist
+
+## Network Exposure
+- Coder's service LoadBalancer is internal-only (VNet-private) — never expose it publicly
+- Access from outside the VNet goes through `task port-forward` / `scripts/lib/port_forward.sh`
+- `CODER_ACCESS_URL` is the internal LB IP, advertised to workspace agents — scripts outside the cluster must use the local port-forward, not this URL directly
+- The AKS API server itself stays public so `kubectl`/`helm`/Terraform work from the deploy machine

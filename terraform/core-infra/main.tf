@@ -44,6 +44,13 @@ module "aks" {
   tags                       = local.common_tags
 }
 
+# Required for the cloud-controller-manager to provision internal LoadBalancers.
+resource "azurerm_role_assignment" "aks_network_contributor" {
+  scope                = module.vnet.vnet_id
+  role_definition_name = "Network Contributor"
+  principal_id         = module.aks.cluster_identity_principal_id
+}
+
 module "key_vault" {
   source = "./modules/key-vault"
 

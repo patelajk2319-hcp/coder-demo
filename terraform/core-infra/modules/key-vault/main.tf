@@ -16,6 +16,15 @@ resource "azurerm_key_vault" "main" {
   # RBAC is the modern access model — no legacy access policies.
   rbac_authorization_enabled = true
 
+  # Deny all public access by default; only explicitly listed IPs can reach the vault.
+  # bypass = "AzureServices" allows workload identity / CSI driver traffic from AKS
+  # without needing to allowlist every node — it uses Azure's internal service fabric.
+  network_acls {
+    bypass         = "AzureServices"
+    default_action = "Deny"
+    ip_rules       = var.allowed_ips
+  }
+
   tags = var.tags
 }
 

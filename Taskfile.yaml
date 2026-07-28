@@ -23,6 +23,9 @@
 #     task ai-logs      - Export AI Bridge interception logs to data/ai-logs.json
 #     task connection-logs - Export Coder connection logs
 #
+#   Secret rotation:
+#     task rotate-secret SECRET_NAME=anthropic-api-key SECRET_VALUE=sk-ant-... - Rotate a Key Vault secret and restart Coder
+#
 #   Cleanup:
 #     task clean        - Reset Coder to a clean state (keeps AKS + Azure managed services)
 #     task nuke         - Destroy ALL Azure infrastructure including AKS
@@ -127,6 +130,20 @@ tasks:
     aliases: [ai, ai-governance]
     cmds:
       - bash scripts/logs/ai_logs.sh
+
+  # ---------------------------------------------------------------------------
+  # Secret Rotation
+  # ---------------------------------------------------------------------------
+
+  rotate-secret:
+    desc: Rotate a Key Vault secret and restart Coder to pick up the new value (SECRET_NAME=, SECRET_VALUE=)
+    vars:
+      KV_NAME:
+        sh: echo "${KEY_VAULT_NAME}"
+    cmds:
+      - az keyvault secret set --vault-name {{.KV_NAME}} --name {{.SECRET_NAME}} --value "{{.SECRET_VALUE}}"
+      - kubectl rollout restart deployment/coder -n {{.CODER_NS}}
+      - kubectl rollout status deployment/coder -n {{.CODER_NS}} --timeout=120s
 
   # ---------------------------------------------------------------------------
   # Cleanup Tasks

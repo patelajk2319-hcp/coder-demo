@@ -35,6 +35,12 @@ variable "postgres_admin_password" {
   sensitive   = true
 }
 
+variable "allowed_ips" {
+  description = "IP addresses (CIDR or /32) permitted to reach Key Vault — e.g. your deploy machine and AKS egress IP"
+  type        = list(string)
+  default     = []
+}
+
 variable "tags" {
   description = "Tags applied to all resources"
   type        = map(string)

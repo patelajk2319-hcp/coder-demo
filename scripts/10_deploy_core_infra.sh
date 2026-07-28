@@ -27,11 +27,34 @@ set -a; source "${ROOT_DIR}/.env"; set +a
 section "Initialising Terraform (terraform/core-infra)..."
 terraform -chdir="${TF_DIR}" init -upgrade
 
+# ── Resolve IPs for Key Vault network ACL ──────────────────────────────────────
+# The deploy machine's current public IP is added so `terraform apply` can reach
+# the vault. The AKS egress IP is added so the CSI driver can mount secrets.
+section "Resolving Key Vault allowed IPs..."
+DEPLOY_IP=$(curl -sf https://api.ipify.org)
+info "Deploy machine IP: ${DEPLOY_IP}"
+
+# AKS egress IP is only available after the first apply; safe to skip on first run.
+AKS_EGRESS_IP=""
+if AKS_EGRESS_IP=$(az aks show \
+    --resource-group "${AKS_RESOURCE_GROUP:-}" \
+    --name "${AKS_CLUSTER_NAME:-}" \
+    --query 'networkProfile.loadBalancerProfile.effectiveOutboundIPs[0].id' \
+    -o tsv 2>/dev/null | xargs -I{} az network public-ip show --ids {} --query ipAddress -o tsv 2>/dev/null) \
+    && [[ -n "${AKS_EGRESS_IP}" ]]; then
+  info "AKS egress IP: ${AKS_EGRESS_IP}"
+  KV_ALLOWED_IPS="[\"${DEPLOY_IP}/32\",\"${AKS_EGRESS_IP}/32\"]"
+else
+  info "AKS not yet deployed — ACL will include deploy machine IP only"
+  KV_ALLOWED_IPS="[\"${DEPLOY_IP}/32\"]"
+fi
+
 # ── Terraform apply ────────────────────────────────────────────────────────────
 section "Deploying AKS cluster and Azure managed services..."
 terraform -chdir="${TF_DIR}" apply \
   -var="tenant_id=${ARM_TENANT_ID}" \
   -var="anthropic_api_key=${ANTHROPIC_API_KEY}" \
+  -var="key_vault_allowed_ips=${KV_ALLOWED_IPS}" \
   -auto-approve
 
 # ── Extract outputs ────────────────────────────────────────────────────────────

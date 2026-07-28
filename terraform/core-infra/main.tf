@@ -57,6 +57,10 @@ module "key_vault" {
   anthropic_api_key       = var.anthropic_api_key
   postgres_admin_password = var.postgres_admin_password
 
+  # AKS egress IP: allows the CSI driver to reach Key Vault from the data plane.
+  # Deploy machine IP: allows `terraform apply` and Azure Portal access from your workstation.
+  allowed_ips = var.key_vault_allowed_ips
+
   depends_on = [module.aks]
 }
 

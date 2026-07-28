@@ -54,10 +54,8 @@ module "key_vault" {
   aks_oidc_issuer_url = module.aks.oidc_issuer_url
   tags                = local.common_tags
 
-  secrets = {
-    anthropic-api-key       = var.anthropic_api_key
-    postgres-admin-password = var.postgres_admin_password
-  }
+  anthropic_api_key       = var.anthropic_api_key
+  postgres_admin_password = var.postgres_admin_password
 
   depends_on = [module.aks]
 }

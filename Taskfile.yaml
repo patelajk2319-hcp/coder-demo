@@ -23,6 +23,10 @@
 #     task ai-logs      - Export AI Bridge interception logs to data/ai-logs.json
 #     task connection-logs - Export Coder connection logs
 #
+#   Upgrades:
+#     task upgrade-coder            - Upgrade Coder to the latest release
+#     task upgrade-coder V=2.34.6   - Upgrade Coder to a specific version
+#
 #   Secret rotation:
 #     task rotate-secret SECRET_NAME=anthropic-api-key SECRET_VALUE=sk-ant-... - Rotate a Key Vault secret and restart Coder
 #
@@ -130,6 +134,15 @@ tasks:
     aliases: [ai, ai-governance]
     cmds:
       - bash scripts/logs/ai_logs.sh
+
+  # ---------------------------------------------------------------------------
+  # Upgrades
+  # ---------------------------------------------------------------------------
+
+  upgrade-coder:
+    desc: Upgrade Coder to the latest release, or a specific version (V=2.34.6)
+    cmds:
+      - bash scripts/tools/upgrade_coder.sh {{.V}}
 
   # ---------------------------------------------------------------------------
   # Secret Rotation

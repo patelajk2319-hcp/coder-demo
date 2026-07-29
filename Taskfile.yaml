@@ -97,12 +97,12 @@ tasks:
   port-forward:
     desc: Ensure Coder is port-forwarded to localhost:8080 (left running; task init also starts this)
     cmds:
-      - bash -c 'source scripts/lib/colors.sh; source scripts/lib/port_forward.sh; ensure_coder_port_forward && info "Coder available at http://localhost:8080"'
+      - bash scripts/tools/port_forward.sh
 
   port-forward-stop:
     desc: Stop the persistent Coder port-forward
     cmds:
-      - bash -c 'source scripts/lib/colors.sh; source scripts/lib/port_forward.sh; stop_coder_port_forward; info "Port-forward stopped"'
+      - bash scripts/tools/port_forward.sh stop
 
   nodes:
     desc: List AKS nodes

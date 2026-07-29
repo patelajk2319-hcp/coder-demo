@@ -44,6 +44,33 @@ module "aks" {
   tags                       = local.common_tags
 }
 
+# Required for the cloud-controller-manager to provision internal LoadBalancers.
+resource "azurerm_role_assignment" "aks_network_contributor" {
+  scope                = module.vnet.vnet_id
+  role_definition_name = "Network Contributor"
+  principal_id         = module.aks.cluster_identity_principal_id
+}
+
+module "key_vault" {
+  source = "./modules/key-vault"
+
+  name                = "${local.name_prefix}-kv"
+  resource_group_name = azurerm_resource_group.main.name
+  location            = azurerm_resource_group.main.location
+  tenant_id           = var.tenant_id
+  aks_oidc_issuer_url = module.aks.oidc_issuer_url
+  tags                = local.common_tags
+
+  anthropic_api_key       = var.anthropic_api_key
+  postgres_admin_password = var.postgres_admin_password
+
+  # AKS egress IP: allows the CSI driver to reach Key Vault from the data plane.
+  # Deploy machine IP: allows `terraform apply` and Azure Portal access from your workstation.
+  allowed_ips = var.key_vault_allowed_ips
+
+  depends_on = [module.aks]
+}
+
 module "postgresql" {
   source = "./modules/postgresql"
 

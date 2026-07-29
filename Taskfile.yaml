@@ -1,27 +1,37 @@
 # =============================================================================
 # Taskfile for Coder on AKS
-# Task automation for deploying and managing Coder on Azure AKS
+#
+# Deploys the platform only: AKS, PostgreSQL, Key Vault, and the Coder server
+# itself. Run once per environment — re-run infra/coder only for upgrades or
+# infra changes, never per-workspace. Workspaces, agents, and templates are
+# out of scope here; see the aks-vault-coder-workspace repo for those.
 #
 # Usage:
-#   Full deployment workflow:
-#     task login        - Authenticate to Azure
-#     task init         - Deploy everything: infra + coder + bootstrap (recommended)
-#
-#   Or step by step:
-#     task infra        - Deploy AKS infrastructure + Azure PostgreSQL
-#     task coder        - Deploy Coder to AKS
-#     task bootstrap    - Create admin user and write credentials to coder-init.json
+#   One-time deployment (or after an infra/Coder version bump):
+#     task login  - Authenticate to Azure
+#     task infra  - Deploy AKS infrastructure + Azure PostgreSQL
+#     task coder  - Deploy Coder to AKS
+#     task init   - Initialise Coder; also starts a persistent port-forward
 #
 #   Utility tasks:
-#     task status       - Check Coder pod status
-#     task pods         - List all pods with node placement
-#     task ports        - Show Coder service and external IP
-#     task logs         - Stream Coder control plane logs
+#     task status            - Check Coder pod status
+#     task pods              - List all pods with node placement
+#     task ports             - Show Coder service and internal LoadBalancer IP
+#     task port-forward      - Ensure Coder is forwarded to localhost:8080
+#     task port-forward-stop - Stop the persistent port-forward
+#     task logs              - Stream Coder control plane logs
 #     task nodes        - List AKS nodes
 #     task info         - Display connection information and credentials
 #     task audit-logs   - Export AI governance audit logs to data/audit-logs.json
 #     task ai-logs      - Export AI Bridge interception logs to data/ai-logs.json
 #     task connection-logs - Export Coder connection logs
+#
+#   Upgrades:
+#     task upgrade-coder            - Upgrade Coder to the latest release
+#     task upgrade-coder V=2.34.6   - Upgrade Coder to a specific version
+#
+#   Secret rotation:
+#     task rotate-secret SECRET_NAME=anthropic-api-key SECRET_VALUE=sk-ant-... - Rotate a Key Vault secret and restart Coder
 #
 #   Cleanup:
 #     task clean        - Reset Coder to a clean state (keeps AKS + Azure managed services)
@@ -50,13 +60,6 @@ tasks:
   # Main Deployment Tasks
   # ---------------------------------------------------------------------------
 
-  init:
-    desc: Full deployment — infra, Coder, and bootstrap in one shot
-    cmds:
-      - task: infra
-      - task: coder
-      - task: bootstrap
-
   infra:
     desc: Deploy AKS cluster, Azure PostgreSQL Flexible Server, VNet, and Log Analytics
     cmds:
@@ -67,10 +70,10 @@ tasks:
     cmds:
       - bash scripts/20_deploy_coder.sh
 
-  bootstrap:
-    desc: Create Coder admin user and write credentials to coder-init.json
+  init:
+    desc: Initialise Coder — create admin user and write credentials to coder-init.json
     cmds:
-      - bash scripts/30_bootstrap.sh
+      - bash scripts/30_init_coder.sh
 
   # ---------------------------------------------------------------------------
   # Status and Kubernetes Operations
@@ -87,9 +90,19 @@ tasks:
       - kubectl get pods -n {{.CODER_NS}} -o wide
 
   ports:
-    desc: Show Coder service and external LoadBalancer IP
+    desc: Show Coder service and internal LoadBalancer IP
     cmds:
       - kubectl get svc -n {{.CODER_NS}}
+
+  port-forward:
+    desc: Ensure Coder is port-forwarded to localhost:8080 (left running; task init also starts this)
+    cmds:
+      - bash -c 'source scripts/lib/colors.sh; source scripts/lib/port_forward.sh; ensure_coder_port_forward && info "Coder available at http://localhost:8080"'
+
+  port-forward-stop:
+    desc: Stop the persistent Coder port-forward
+    cmds:
+      - bash -c 'source scripts/lib/colors.sh; source scripts/lib/port_forward.sh; stop_coder_port_forward; info "Port-forward stopped"'
 
   nodes:
     desc: List AKS nodes
@@ -129,11 +142,35 @@ tasks:
       - bash scripts/logs/ai_logs.sh
 
   # ---------------------------------------------------------------------------
+  # Upgrades
+  # ---------------------------------------------------------------------------
+
+  upgrade-coder:
+    aliases: [update, upgrade]
+    desc: Upgrade Coder to the latest release, or a specific version (V=2.34.6)
+    cmds:
+      - bash scripts/tools/upgrade_coder.sh {{.V}}
+
+  # ---------------------------------------------------------------------------
+  # Secret Rotation
+  # ---------------------------------------------------------------------------
+
+  rotate-secret:
+    desc: Rotate a Key Vault secret and restart Coder to pick up the new value (SECRET_NAME=, SECRET_VALUE=)
+    vars:
+      KV_NAME:
+        sh: echo "${KEY_VAULT_NAME}"
+    cmds:
+      - az keyvault secret set --vault-name {{.KV_NAME}} --name {{.SECRET_NAME}} --value "{{.SECRET_VALUE}}"
+      - kubectl rollout restart deployment/coder -n {{.CODER_NS}}
+      - kubectl rollout status deployment/coder -n {{.CODER_NS}} --timeout=120s
+
+  # ---------------------------------------------------------------------------
   # Cleanup Tasks
   # ---------------------------------------------------------------------------
 
   clean:
-    desc: Reset Coder to a clean state — removes Helm release, clears DB, keeps AKS and PostgreSQL running
+    desc: Reset Coder to a clean state — removes Helm release, clears DB, keeps AKS and PostgreSQL running (run aks-vault-coder-workspace's task clean first)
     cmds:
       - bash scripts/tools/clean_coder.sh
 

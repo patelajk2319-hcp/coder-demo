@@ -2,7 +2,10 @@
 # Reset Coder back to a clean state, leaving AKS and PostgreSQL intact.
 # Destroys the Helm release and Terraform state for terraform/coder, drops
 # and recreates the Coder database, and clears the access URL from .env.
-# After this, run: task coder && task bootstrap
+# Database/infra concern only — does not touch workspace namespaces
+# (coder-ws-*). Run aks-vault-coder-workspace's `task clean` first to tear
+# down any running workspaces/templates via the Coder API.
+# After this, run: task coder && task init
 
 set -euo pipefail
 
@@ -12,6 +15,8 @@ TF_DIR="${ROOT_DIR}/terraform/coder"
 
 # shellcheck source=scripts/lib/colors.sh
 source "${SCRIPT_DIR}/../lib/colors.sh"
+# shellcheck source=scripts/lib/port_forward.sh
+source "${SCRIPT_DIR}/../lib/port_forward.sh"
 
 if [[ ! -f "${ROOT_DIR}/.env" ]]; then
   error ".env not found — nothing to clean"
@@ -27,6 +32,8 @@ set -a; source "${ROOT_DIR}/.env"; set +a
 
 # shellcheck source=scripts/lib/cluster_context.sh
 source "${SCRIPT_DIR}/../lib/cluster_context.sh"
+
+stop_coder_port_forward
 
 # ── Remove Helm release ────────────────────────────────────────────────────────
 section "Removing Coder Helm release..."
@@ -44,6 +51,8 @@ info "Namespace removed"
 
 # ── Clear Terraform coder state ────────────────────────────────────────────────
 section "Clearing terraform/coder state..."
+terraform -chdir="${TF_DIR}" state rm kubernetes_annotations.coder_sa 2>/dev/null || true
+terraform -chdir="${TF_DIR}" state rm kubernetes_manifest.secret_provider_class 2>/dev/null || true
 terraform -chdir="${TF_DIR}" state rm helm_release.coder 2>/dev/null || true
 terraform -chdir="${TF_DIR}" state rm kubernetes_namespace.coder 2>/dev/null || true
 info "Terraform state cleared"
@@ -79,7 +88,7 @@ kubectl exec pg-reset --namespace=default -- \
 kubectl delete pod pg-reset --namespace=default &>/dev/null
 info "Database '${DB_NAME}' reset"
 
-# ── Clear access URL and bootstrap credentials ─────────────────────────────────
+# ── Clear access URL and init credentials ───────────────────────────────────────
 section "Clearing access URL from .env..."
 sed -i '' "s|^CODER_ACCESS_URL=.*|CODER_ACCESS_URL=|" "${ROOT_DIR}/.env"
 rm -f "${ROOT_DIR}/coder-init.json"
@@ -87,4 +96,4 @@ info "Access URL cleared, coder-init.json removed"
 
 echo ""
 info "Coder has been reset — AKS and PostgreSQL are still running"
-info "Re-deploy with: task coder && task bootstrap"
+info "Re-deploy with: task coder && task init"

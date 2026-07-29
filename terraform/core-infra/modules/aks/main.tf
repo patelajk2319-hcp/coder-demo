@@ -20,6 +20,10 @@ resource "azurerm_kubernetes_cluster" "main" {
     }
   }
 
+  lifecycle {
+    ignore_changes = [default_node_pool[0].node_count]
+  }
+
   # This subscription enforces LTS for all AKS versions — Premium tier is required.
   sku_tier     = "Premium"
   support_plan = "AKSLongTermSupport"

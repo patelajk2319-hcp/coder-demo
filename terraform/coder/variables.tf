@@ -4,7 +4,7 @@ variable "kubeconfig_context" {
 }
 
 variable "coder_access_url" {
-  description = "Public URL at which Coder is reachable (used by workspace agents)"
+  description = "URL at which Coder is reachable (internal LoadBalancer IP; used by workspace agents)"
   type        = string
 }
 
@@ -20,8 +20,12 @@ variable "postgres_connection_url" {
   sensitive   = true
 }
 
-variable "anthropic_api_key" {
-  description = "Anthropic API key for Coder AI features"
+variable "key_vault_name" {
+  description = "Name of the Azure Key Vault containing Coder secrets"
   type        = string
-  sensitive   = true
+}
+
+variable "coder_identity_client_id" {
+  description = "Client ID of the Coder workload identity used to access Key Vault"
+  type        = string
 }

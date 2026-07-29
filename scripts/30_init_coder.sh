@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Bootstrap Coder: create admin user, write credentials to coder-init.json, apply license.
+# Initialise Coder: create admin user, write credentials to coder-init.json, apply license.
 
 set -euo pipefail
 
@@ -8,6 +8,10 @@ ROOT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 
 # shellcheck source=scripts/lib/colors.sh
 source "${SCRIPT_DIR}/lib/colors.sh"
+# shellcheck source=scripts/lib/cluster_context.sh
+source "${SCRIPT_DIR}/lib/cluster_context.sh"
+# shellcheck source=scripts/lib/port_forward.sh
+source "${SCRIPT_DIR}/lib/port_forward.sh"
 
 if [[ ! -f "${ROOT_DIR}/.env" ]]; then
   error ".env not found"
@@ -25,20 +29,22 @@ if ! command -v coder &>/dev/null; then
   brew install coder/coder/coder
 fi
 
-# ── Wait for Coder to be reachable ────────────────────────────────────────────
-section "Waiting for Coder at ${CODER_ACCESS_URL}..."
-until curl -sf "${CODER_ACCESS_URL}/healthz" &>/dev/null; do sleep 2; done
-info "Coder reachable"
+# CODER_ACCESS_URL is the internal LB IP — unreachable from outside the VNet,
+# so API calls go through a port-forward instead. Left running after this
+# script exits (task port-forward-stop to tear it down).
+section "Starting port-forward to Coder..."
+ensure_coder_port_forward
+LOCAL_CODER_URL="http://localhost:${CODER_PORT_FORWARD_LOCAL_PORT}"
+info "Coder reachable via ${LOCAL_CODER_URL}"
 
 # ── Create admin user (first-time only) ───────────────────────────────────────
 section "Creating Coder admin user..."
 
-HAS_FIRST_USER=$(curl -sf "${CODER_ACCESS_URL}/api/v2/users/first" \
-  | python3 -c "import sys,json; print(json.load(sys.stdin).get('has_first_user', True))" 2>/dev/null \
-  || echo "true")
+# A 404 means no first user yet; 200 means one already exists.
+FIRST_USER_STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${LOCAL_CODER_URL}/api/v2/users/first")
 
-if [[ "${HAS_FIRST_USER}" == "false" ]]; then
-  CODER_URL="${CODER_ACCESS_URL}" coder login \
+if [[ "${FIRST_USER_STATUS}" == "404" ]]; then
+  CODER_URL="${LOCAL_CODER_URL}" coder login \
     --first-user-email    "${CODER_ADMIN_EMAIL}" \
     --first-user-password "${CODER_ADMIN_PASSWORD}" \
     --first-user-username "coderadmin" \
@@ -51,7 +57,7 @@ fi
 # ── Obtain session token ───────────────────────────────────────────────────────
 section "Obtaining session token..."
 
-TOKEN=$(curl -sf -X POST "${CODER_ACCESS_URL}/api/v2/users/login" \
+TOKEN=$(curl -sf -X POST "${LOCAL_CODER_URL}/api/v2/users/login" \
   -H "Content-Type: application/json" \
   -d "{\"email\":\"${CODER_ADMIN_EMAIL}\",\"password\":\"${CODER_ADMIN_PASSWORD}\"}" \
   | python3 -c "import sys,json; print(json.load(sys.stdin)['session_token'])")
@@ -75,13 +81,13 @@ info "Credentials written to coder-init.json"
 LICENSE_FILE="${ROOT_DIR}/licence.lic"
 if [[ -f "${LICENSE_FILE}" ]]; then
   section "Checking for an existing license..."
-  EXISTING=$(curl -sf "${CODER_ACCESS_URL}/api/v2/licenses" \
+  EXISTING=$(curl -sf "${LOCAL_CODER_URL}/api/v2/licenses" \
     -H "Coder-Session-Token: ${TOKEN}" | jq 'length')
   if [[ "${EXISTING}" -gt 0 ]]; then
     info "License already active — skipping upload"
   else
     section "Uploading license..."
-    curl -sf -X POST "${CODER_ACCESS_URL}/api/v2/licenses" \
+    curl -sf -X POST "${LOCAL_CODER_URL}/api/v2/licenses" \
       -H "Coder-Session-Token: ${TOKEN}" \
       -H "Content-Type: application/json" \
       -d "{\"license\":\"$(cat "${LICENSE_FILE}")\"}" >/dev/null
@@ -90,10 +96,13 @@ if [[ -f "${LICENSE_FILE}" ]]; then
 fi
 
 echo ""
-info "Bootstrap complete"
+info "Coder initialised"
 echo ""
 echo -e "\033[0;32m  ┌──────────────────────────────────────────────────────────────┐\033[0m"
-echo -e "\033[0;32m  │  Coder URL:   ${CODER_ACCESS_URL}\033[0m"
-echo -e "\033[0;32m  │  Admin user:  ${CODER_ADMIN_EMAIL}\033[0m"
+echo -e "\033[0;32m  │  Coder URL (VNet-internal):  ${CODER_ACCESS_URL}\033[0m"
+echo -e "\033[0;32m  │  Local access:               ${LOCAL_CODER_URL}\033[0m"
+echo -e "\033[0;32m  │  Admin user:                 ${CODER_ADMIN_EMAIL}\033[0m"
 echo -e "\033[0;32m  └──────────────────────────────────────────────────────────────┘\033[0m"
+echo ""
+info "Port-forward left running — stop with: task port-forward-stop"
 echo ""

@@ -26,12 +26,14 @@ if [[ -f "${INIT_FILE}" ]]; then
   ACCESS_URL=$(jq -r '.access_url'   "${INIT_FILE}")
   ADMIN_USER=$(jq -r '.admin_user'   "${INIT_FILE}")
   ADMIN_EMAIL=$(jq -r '.admin_email' "${INIT_FILE}")
-  echo "  URL:        ${ACCESS_URL}"
-  echo "  User:       ${ADMIN_USER}"
-  echo "  Email:      ${ADMIN_EMAIL}"
-  echo "  Password:   (see .env → CODER_ADMIN_PASSWORD)"
+  echo "  URL (VNet-internal): ${ACCESS_URL}"
+  echo "  User:                ${ADMIN_USER}"
+  echo "  Email:               ${ADMIN_EMAIL}"
+  echo "  Password:            (see .env → CODER_ADMIN_PASSWORD)"
+  echo ""
+  info "For browser/CLI access from outside the VNet, run: task port-forward"
 else
-  warn "coder-init.json not found — run: task bootstrap"
+  warn "coder-init.json not found — run: task init"
 fi
 
 echo ""

@@ -88,35 +88,3 @@ task nuke
 | `task info` | Display connection info and credentials |
 | `task audit-logs` | Export AI governance audit logs |
 | `task ai-logs` | Export AI Bridge interception logs |
-
-## Architecture
-
-```
-Azure Subscription
-└── Resource Group: rg-coder-demo (UK South)
-    ├── AKS Cluster (Premium, LTS) — public API server, private workloads
-    │   └── coder namespace
-    │       └── Coder (Helm, internal Azure LoadBalancer — VNet-private)
-    ├── Azure PostgreSQL Flexible Server (private VNet only)
-    ├── Virtual Network
-    │   ├── AKS subnet        10.0.1.0/24
-    │   └── PostgreSQL subnet  10.0.2.0/24
-    └── Log Analytics Workspace (Container Insights)
-```
-
-- **Workspace isolation**: one namespace per workspace (`coder-ws-<owner>-<workspace>`) with NetworkPolicy egress allowlist
-- **AI key handling**: Anthropic API key is stored in the `coder` namespace only — never injected into workspace pod environments
-- **Credentials**: admin credentials and session token written to `coder-init.json` by `task init` (gitignored)
-
-## Terraform Structure
-
-```
-terraform/
-├── core-infra/          # AKS, VNet, PostgreSQL, Log Analytics
-│   └── modules/
-│       ├── aks/         # AKS cluster with OIDC + workload identity
-│       ├── vnet/        # VNet with dedicated subnets
-│       ├── postgresql/  # Azure PostgreSQL Flexible Server (private access)
-│       └── logs/        # Log Analytics + Container Insights
-└── coder/               # Coder Helm release (helm + kubernetes providers)
-```
